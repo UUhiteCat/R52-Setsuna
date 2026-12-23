@@ -1,0 +1,13 @@
+{
+  "version": "V7.0",
+  "firmware": "1.3.2",
+  "files": {
+    "AUTOEXEC.BIN": "d36e95cabaed9ef953731480a37f2d44ce38593ded74009923b8cf3625fd68dc",
+    "S1_AUTOEXEC.BIN": "b30884921cf538874ff7a2ba2d3308d4f43f1547ad56537c7fcc0af04540ecae",
+    "R52SW0.CFG": "0f0f8ad2da09023712ba7f624424c250cfe387bf4ce5e71053523a83d789985a",
+    "R52SW1.CFG": "d3b7c1b611111566f0a4a47bbe16ebf0f2214a226332b66bb00093b9dfeba6fe"
+  },
+  "package": "R52_V7_0_FW132.zip",
+  "package_sha256": "bb574d8ade25f3e782a4a55d3c3eea4e439158bca19751f07b6a54d8dbde5485",
+  "package_bytes": 405466
+}

@@ -1,0 +1,44 @@
+.text
+.align 2
+.global postdev_profile_entry
+.type postdev_profile_entry,%function
+postdev_profile_entry:
+ ldp x16,x17,[sp],#16
+ sub sp,sp,#0xb0
+ stp x0,x1,[sp]
+ stp x2,x3,[sp,#0x10]
+ stp x4,x5,[sp,#0x20]
+ stp x6,x7,[sp,#0x30]
+ stp x8,x9,[sp,#0x40]
+ stp x10,x11,[sp,#0x50]
+ stp x12,x13,[sp,#0x60]
+ stp x14,x15,[sp,#0x70]
+ stp x16,x17,[sp,#0x80]
+ stp x18,x30,[sp,#0x90]
+ mrs x9,nzcv
+ str x9,[sp,#0xa0]
+ mov x1,x20
+ ldr x2,[sp,#0xb8]
+ bl postdev_choose_profile
+ str x0,[sp]
+ ldr x9,[sp,#0xa0]
+ msr nzcv,x9
+ ldp x0,x1,[sp]
+ ldp x2,x3,[sp,#0x10]
+ ldp x4,x5,[sp,#0x20]
+ ldp x6,x7,[sp,#0x30]
+ ldp x8,x9,[sp,#0x40]
+ ldp x10,x11,[sp,#0x50]
+ ldp x12,x13,[sp,#0x60]
+ ldp x14,x15,[sp,#0x70]
+ ldp x16,x17,[sp,#0x80]
+ ldp x18,x30,[sp,#0x90]
+ add sp,sp,#0xb0
+ str x0,[x19,#0x20]
+ ldr x0,[x0,#0x50]
+ mov w1,#0x10000
+ str x0,[x19,#0x38]
+ ldr x16,=0xe151c884
+ br x16
+.size postdev_profile_entry,.-postdev_profile_entry
+.ltorg

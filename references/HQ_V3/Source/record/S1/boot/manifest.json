@@ -1,0 +1,714 @@
+{
+  "heap_tail": "0x213b780",
+  "guard_table": "0x213b8c0",
+  "helper_entry": "0x213ba01",
+  "source_regions": [
+    {
+      "address": "0xe0100000",
+      "bytes": 568,
+      "sha256": "c00664ec8a0f4b86dcf8e740b54dc887f857084144e0304e1d146f4cf7d35ab7"
+    }
+  ],
+  "metadata": {
+    "version": "0x213bf90"
+  },
+  "veneers": [
+    {
+      "address": "0x213b800",
+      "target": "0xe03dfe65"
+    },
+    {
+      "address": "0x213b808",
+      "target": "0xe03dff39"
+    },
+    {
+      "address": "0x213b810",
+      "target": "0xe0100239"
+    },
+    {
+      "address": "0x213b818",
+      "target": "0xe037f530"
+    },
+    {
+      "address": "0x213b820",
+      "target": "0xe03dffe5"
+    },
+    {
+      "address": "0x213b828",
+      "target": "0xe037f518"
+    },
+    {
+      "address": "0x213b830",
+      "target": "0xe01583d5"
+    },
+    {
+      "address": "0x213b838",
+      "target": "0xe0181027"
+    },
+    {
+      "address": "0x213b840",
+      "target": "0xe010030b"
+    },
+    {
+      "address": "0x213b848",
+      "target": "0xe037f540"
+    },
+    {
+      "address": "0x213b850",
+      "target": "0xe010b115"
+    },
+    {
+      "address": "0x213b858",
+      "target": "0xe010b1b5"
+    },
+    {
+      "address": "0x213b860",
+      "target": "0xe037f538"
+    },
+    {
+      "address": "0x213b868",
+      "target": "0xe037f5a0"
+    },
+    {
+      "address": "0x213b870",
+      "target": "0xe0215049"
+    },
+    {
+      "address": "0x213b878",
+      "target": "0xe0100321"
+    },
+    {
+      "address": "0x213b880",
+      "target": "0xe03df4bd"
+    },
+    {
+      "address": "0x213b888",
+      "target": "0xe0380368"
+    },
+    {
+      "address": "0x213b890",
+      "target": "0xe04c5d05"
+    },
+    {
+      "address": "0x213b898",
+      "target": "0xe045c0a5"
+    },
+    {
+      "address": "0x213b8a0",
+      "target": "0xe037f5a8"
+    },
+    {
+      "address": "0x213b8a8",
+      "target": "0xe0100749"
+    }
+  ],
+  "startup_patches": [
+    {
+      "native": "0xe0100058",
+      "kind": "startup_call",
+      "target": "0xe03dfe65"
+    },
+    {
+      "native": "0xe0100062",
+      "kind": "startup_call",
+      "target": "0xe03dff39"
+    },
+    {
+      "native": "0xe0100090",
+      "kind": "startup_call",
+      "target": "0xe03dfe65"
+    },
+    {
+      "native": "0xe010009a",
+      "kind": "startup_call",
+      "target": "0xe03dff39"
+    },
+    {
+      "native": "0xe01000b6",
+      "kind": "startup_call",
+      "target": "0xe03dfe65"
+    },
+    {
+      "native": "0xe01000c0",
+      "kind": "startup_call",
+      "target": "0xe03dff39"
+    },
+    {
+      "native": "0xe01000dc",
+      "kind": "startup_call",
+      "target": "0xe03dfe65"
+    },
+    {
+      "native": "0xe01000e6",
+      "kind": "startup_call",
+      "target": "0xe03dff39"
+    },
+    {
+      "native": "0xe0100178",
+      "kind": "startup_call",
+      "target": "0xe0100239"
+    },
+    {
+      "native": "0xe010017e",
+      "kind": "startup_call",
+      "target": "0xe037f530"
+    },
+    {
+      "native": "0xe01001a0",
+      "kind": "startup_call",
+      "target": "0xe03dffe5"
+    },
+    {
+      "native": "0xe0100202",
+      "kind": "startup_call",
+      "target": "0xe037f518"
+    },
+    {
+      "native": "0xe0100150",
+      "kind": "startup_literal"
+    },
+    {
+      "native": "0xe0100234",
+      "kind": "startup_literal"
+    }
+  ],
+  "instruction_mapping": [
+    {
+      "native": "0xe0100286",
+      "resident": "0x213b300",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100288",
+      "resident": "0x213b310",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r4,#872\nmovt r4,#57360\n"
+    },
+    {
+      "native": "0xe010028a",
+      "resident": "0x213b320",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe010028e",
+      "resident": "0x213b330",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100292",
+      "resident": "0x213b340",
+      "reason": "target native literal value",
+      "assembly": "movw r0,#16968\nmovt r0,#0\n"
+    },
+    {
+      "native": "0xe0100294",
+      "resident": "0x213b350",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100296",
+      "resident": "0x213b360",
+      "reason": "target native literal value",
+      "assembly": "movw r0,#16424\nmovt r0,#0\n"
+    },
+    {
+      "native": "0xe0100298",
+      "resident": "0x213b370",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010029a",
+      "resident": "0x213b380",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010029c",
+      "resident": "0x213b390",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010029e",
+      "resident": "0x213b3a0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bhs #34845648"
+    },
+    {
+      "native": "0xe01002a0",
+      "resident": "0x213b3b0",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#888\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002a2",
+      "resident": "0x213b3c0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002a6",
+      "resident": "0x213b3d0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002aa",
+      "resident": "0x213b3e0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002ac",
+      "resident": "0x213b3f0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34845728"
+    },
+    {
+      "native": "0xe01002ae",
+      "resident": "0x213b400",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#912\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002b0",
+      "resident": "0x213b410",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002b4",
+      "resident": "0x213b420",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002b8",
+      "resident": "0x213b430",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002ba",
+      "resident": "0x213b440",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34845808"
+    },
+    {
+      "native": "0xe01002bc",
+      "resident": "0x213b450",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#920\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002be",
+      "resident": "0x213b460",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002c2",
+      "resident": "0x213b470",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002c4",
+      "resident": "0x213b480",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002c8",
+      "resident": "0x213b490",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002ca",
+      "resident": "0x213b4a0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34845904"
+    },
+    {
+      "native": "0xe01002cc",
+      "resident": "0x213b4b0",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#936\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002ce",
+      "resident": "0x213b4c0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002d2",
+      "resident": "0x213b4d0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002d4",
+      "resident": "0x213b4e0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002d8",
+      "resident": "0x213b4f0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002da",
+      "resident": "0x213b500",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34846000"
+    },
+    {
+      "native": "0xe01002dc",
+      "resident": "0x213b510",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#956\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002de",
+      "resident": "0x213b520",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002e2",
+      "resident": "0x213b530",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002e6",
+      "resident": "0x213b540",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002e8",
+      "resident": "0x213b550",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34846080"
+    },
+    {
+      "native": "0xe01002ea",
+      "resident": "0x213b560",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#968\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002ec",
+      "resident": "0x213b570",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002f0",
+      "resident": "0x213b580",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002f4",
+      "resident": "0x213b590",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe01002f6",
+      "resident": "0x213b5a0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "bge #34846160"
+    },
+    {
+      "native": "0xe01002f8",
+      "resident": "0x213b5b0",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#980\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe01002fa",
+      "resident": "0x213b5c0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe01002fe",
+      "resident": "0x213b5d0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100302",
+      "resident": "0x213b5e0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100306",
+      "resident": "0x213b5f0",
+      "reason": "resident target heap-prefix continuation",
+      "assembly": "b.w #34846208"
+    },
+    {
+      "native": "0xe0100706",
+      "resident": "0x213b600",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010070a",
+      "resident": "0x213b610",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010070e",
+      "resident": "0x213b620",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100710",
+      "resident": "0x213b630",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r1,#2028\nmovt r1,#57360\n"
+    },
+    {
+      "native": "0xe0100712",
+      "resident": "0x213b640",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#2332\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe0100714",
+      "resident": "0x213b650",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100718",
+      "resident": "0x213b660",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r1,#2020\nmovt r1,#57360\n"
+    },
+    {
+      "native": "0xe010071a",
+      "resident": "0x213b670",
+      "reason": "target native ADR absolute ROM data",
+      "assembly": "movw r0,#2020\nmovt r0,#57360\n"
+    },
+    {
+      "native": "0xe010071c",
+      "resident": "0x213b680",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100720",
+      "resident": "0x213b690",
+      "reason": "target native literal value",
+      "assembly": "movw r6,#16472\nmovt r6,#0\n"
+    },
+    {
+      "native": "0xe0100722",
+      "resident": "0x213b6a0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "cbz r0, #34846416"
+    },
+    {
+      "native": "0xe0100724",
+      "resident": "0x213b6b0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100726",
+      "resident": "0x213b6c0",
+      "reason": "corresponding target-native local branch",
+      "assembly": "b #34846448"
+    },
+    {
+      "native": "0xe0100728",
+      "resident": "0x213b6d0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010072a",
+      "resident": "0x213b6e0",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010072c",
+      "resident": "0x213b6f0",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100730",
+      "resident": "0x213b700",
+      "reason": "target native external call, interworking veneer"
+    },
+    {
+      "native": "0xe0100734",
+      "resident": "0x213b710",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100736",
+      "resident": "0x213b720",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100738",
+      "resident": "0x213b730",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe010073c",
+      "resident": "0x213b740",
+      "reason": "target native literal value",
+      "assembly": "movw r0,#36864\nmovt r0,#300\n"
+    },
+    {
+      "native": "0xe010073e",
+      "resident": "0x213b750",
+      "reason": "target native bytes retained"
+    },
+    {
+      "native": "0xe0100742",
+      "resident": "0x213b760",
+      "reason": "heap end only shrinks20KiB; native r9 retained"
+    },
+    {
+      "native": "0xe0100744",
+      "resident": "0x213b770",
+      "reason": "target native external call, interworking veneer"
+    }
+  ],
+  "guards": [
+    {
+      "address": "0x461c",
+      "expected": "0x12c9000"
+    },
+    {
+      "address": "0x12c9024",
+      "expected": "0xe72000"
+    },
+    {
+      "address": "0x12c9010",
+      "expected": "0x213aff0"
+    },
+    {
+      "address": "0x24020",
+      "expected": "0xe08bd1a4"
+    },
+    {
+      "address": "0x24204",
+      "expected": "0xe08c247c"
+    },
+    {
+      "address": "0x24024",
+      "expected": "0xe08bd1a4"
+    },
+    {
+      "address": "0x24208",
+      "expected": "0xe08c2e44"
+    },
+    {
+      "address": "0xdcbc",
+      "expected": "0x0"
+    },
+    {
+      "address": "0xbb60",
+      "expected": "0x4015d7b"
+    },
+    {
+      "address": "0x21798",
+      "expected": "0x401f51f"
+    },
+    {
+      "address": "0x4018ac8",
+      "expected": "0xe0566b01"
+    },
+    {
+      "address": "0x4018880",
+      "expected": "0xe057ad31"
+    },
+    {
+      "address": "0x701c",
+      "expected": "0x4005609"
+    },
+    {
+      "address": "0x71e4",
+      "expected": "0x701c"
+    },
+    {
+      "address": "0x6104",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x401880c",
+      "expected": "0xe51ff004"
+    },
+    {
+      "address": "0x4018810",
+      "expected": "0xe012fd75"
+    },
+    {
+      "address": "0x213bf80",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x213bf84",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x213bf88",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x213bf8c",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x213bf90",
+      "expected": "0x132"
+    },
+    {
+      "address": "0x213bf94",
+      "expected": "0x0"
+    },
+    {
+      "address": "0x3004448",
+      "expected": "0x47f0e92d"
+    },
+    {
+      "address": "0x300444c",
+      "expected": "0x460c2805"
+    },
+    {
+      "address": "0x30040b6",
+      "expected": "0x4ce2b510"
+    },
+    {
+      "address": "0x4015d7a",
+      "expected": "0x41f0e92d"
+    },
+    {
+      "address": "0x401f51e",
+      "expected": "0x4605b57c"
+    },
+    {
+      "address": "0xe05864e4",
+      "expected": "0xf000b510"
+    },
+    {
+      "address": "0xe0586764",
+      "expected": "0xf000b510"
+    },
+    {
+      "address": "0xe03dfe64",
+      "expected": "0x8f4ff3bf"
+    },
+    {
+      "address": "0xe03dff38",
+      "expected": "0x4f00f5b1"
+    },
+    {
+      "address": "0xe03dffe4",
+      "expected": "0x200f04f"
+    }
+  ],
+  "source_integrity_words": [
+    {
+      "component": "module",
+      "word_sum32": "0xc7423af3",
+      "word_xor32": "0x6e78e60b"
+    },
+    {
+      "component": "repair",
+      "word_sum32": "0xb8cea208",
+      "word_xor32": "0x161e3310"
+    },
+    {
+      "component": "direct18",
+      "word_sum32": "0x2c732f66",
+      "word_xor32": "0xe698f25c"
+    }
+  ]
+}

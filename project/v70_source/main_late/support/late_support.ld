@@ -1,0 +1,32 @@
+late_0074b000 = 0x74b000;
+late_0074b010 = 0x74b010;
+late_0074b100 = 0x74b100;
+late_0074b140 = 0x74b140;
+late_0074b150 = 0x74b150;
+late_0074b200 = 0x74b200;
+late_0074b300 = 0x74b300;
+late_0074b380 = 0x74b380;
+late_0074b400 = 0x74b400;
+late_00773e90 = 0x773e90;
+late_00775800 = 0x775800;
+late_00775848 = 0x775848;
+late_00775ab8 = 0x775ab8;
+late_00775af8 = 0x775af8;
+late_00775b48 = 0x775b48;
+late_00775ba8 = 0x775ba8;
+late_00775c38 = 0x775c38;
+late_00775cd8 = 0x775cd8;
+late_00776000 = 0x776000;
+late_00776264 = 0x776264;
+late_00776f40 = 0x776f40;
+late_00776f50 = 0x776f50;
+late_00781084 = 0x781084;
+late_00781170 = 0x781170;
+late_00782278 = 0x782278;
+late_00782be0 = 0x782be0;
+late_00783a0c = 0x783a0c;
+late_007a0fb8 = 0x7a0fb8;
+late_007a4cb4 = 0x7a4cb4;
+late_007b0acc = 0x7b0acc;
+ENTRY(combined_main_entry)
+SECTIONS { .text 0x770000 : { KEEP(*(.text.late_support)) } /DISCARD/ : { *(.comment*) *(.note*) } }

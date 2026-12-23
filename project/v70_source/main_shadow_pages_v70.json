@@ -1,0 +1,142 @@
+{
+  "og-shadow-e0631000.bin": {
+    "offset": "0x8d000",
+    "bytes": 4096,
+    "sha256": "83077afe3a9bc412dbb71ff7442d318f141c54e0e580cb343c13bbf5fea4317c"
+  },
+  "og-shadow-e063e000.bin": {
+    "offset": "0x8e000",
+    "bytes": 4096,
+    "sha256": "25dfbe0d910cbe743645f3f9ededb324bd83a0e8489220282bcc3f1abb12e01d"
+  },
+  "og-shadow-e063f000.bin": {
+    "offset": "0x8f000",
+    "bytes": 4096,
+    "sha256": "c32ece619531b26b9f90b71a27d2648fbece78618667175cf9b0cf70255c9999"
+  },
+  "og-shadow-e0c41000.bin": {
+    "offset": "0x90000",
+    "bytes": 4096,
+    "sha256": "89555f024406e31f6fe78fe5c230e99fcf95dd000f3b626719bce0d3f387c993"
+  },
+  "og-shadow-e0c8c000.bin": {
+    "offset": "0x91000",
+    "bytes": 4096,
+    "sha256": "1957225eee33bb832d0aca4f354a15705ac34c4c7602b2ae424a527d406a697c"
+  },
+  "og-shadow-e0e11000.bin": {
+    "offset": "0x92000",
+    "bytes": 4096,
+    "sha256": "9958a72ca6f26d0ec837faf575ddd0ac969d9142db1aea20bf4ee29dfa819409"
+  },
+  "og-shadow-e0e2a000.bin": {
+    "offset": "0x93000",
+    "bytes": 4096,
+    "sha256": "d6af0ca51e4535d10dc8b874143904279afacb942917372fe47d6a5f9e552097"
+  },
+  "og-shadow-e0ef4000.bin": {
+    "offset": "0x94000",
+    "bytes": 4096,
+    "sha256": "832b4892c6deaf0ff390c7f40fa2590ddf6a83dc077060f317b642a5c95e6dcc"
+  },
+  "og-shadow-e1513000.bin": {
+    "offset": "0x95000",
+    "bytes": 4096,
+    "sha256": "23488ade4979ba5a6b71778f9f7007f54741009ee1c4c4e7fddae5215ace7a28"
+  },
+  "og-shadow-e16f9000.bin": {
+    "offset": "0x96000",
+    "bytes": 4096,
+    "sha256": "8e77530d982bc3e0f6963225491f64f3c4311a02826e3c921c757afe5252cc34"
+  },
+  "og-shadow-e16fc000.bin": {
+    "offset": "0x97000",
+    "bytes": 4096,
+    "sha256": "e00c161862321f15880e1f03ac5d463b9873dedd0b2d965f19582fe7b19b2f3e"
+  },
+  "og-shadow-e16fd000.bin": {
+    "offset": "0x98000",
+    "bytes": 4096,
+    "sha256": "9518e3d8a2488af0be1a83b7bd51a7a067efc61f2ade1d6da6db81aaf5a89d79"
+  },
+  "og-shadow-e16fe000.bin": {
+    "offset": "0x99000",
+    "bytes": 4096,
+    "sha256": "016746279e5c876e26f5fbbf3591e542004d54433c0e6215509568377807cbe0"
+  },
+  "og-shadow-e193b000.bin": {
+    "offset": "0x9a000",
+    "bytes": 4096,
+    "sha256": "42e038365b2229872ed24906ebf657a7b33568e4913be5d2a917897c776aa022"
+  },
+  "og-shadow-e1b31000.bin": {
+    "offset": "0x9b000",
+    "bytes": 4096,
+    "sha256": "5c0305512c86ea68fde7962ef8576c3e751b87954225001b2acab4e82fa87f15"
+  },
+  "og-shadow-e2a8f000.bin": {
+    "offset": "0x9c000",
+    "bytes": 4096,
+    "sha256": "8a6c1114f16a68013bb59fb27c5a56171c03ebe0a87dedc3077fe0e040f52640"
+  },
+  "og-shadow-e2a90000.bin": {
+    "offset": "0x9d000",
+    "bytes": 4096,
+    "sha256": "70c5906969dae95fcb85045d83f4263935b035b0abbfa769576c005141a0f25d"
+  },
+  "menu-shadow-e06ad000.bin": {
+    "offset": "0x9e000",
+    "bytes": 4096,
+    "sha256": "090b0c9584483d6fd8fa020016f25bbcca131f1b7175808e3e7612838042c2d7"
+  },
+  "menu-shadow-e0837000.bin": {
+    "offset": "0x9f000",
+    "bytes": 4096,
+    "sha256": "9b3d7456a832e6d4a050d8c4c74d74698f3b2debe99f66c8342f344eb2a3845e"
+  },
+  "menu-shadow-e0838000.bin": {
+    "offset": "0xa0000",
+    "bytes": 4096,
+    "sha256": "aa76c976bc0116a50f127a1fc8a4c15daab1a8544bfb1a93260e5bd1c73831aa"
+  },
+  "menu-shadow-e0839000.bin": {
+    "offset": "0xa1000",
+    "bytes": 4096,
+    "sha256": "ec44636bd2e38d3f8a918b34add96d287f027e23d453412e770e61d506a8be60"
+  },
+  "menu-shadow-e083a000.bin": {
+    "offset": "0xa2000",
+    "bytes": 4096,
+    "sha256": "99eab9f7339d580992f4412d9dcb251c17ac3f1d59d2478596f71307b5a3aa0a"
+  },
+  "menu-shadow-e083e000.bin": {
+    "offset": "0xa3000",
+    "bytes": 4096,
+    "sha256": "4a4a73fcdd17d9528e827fdedf9f3f99186a275ffc126ebf09598a365bf61fea"
+  },
+  "menu-shadow-e088b000.bin": {
+    "offset": "0xa4000",
+    "bytes": 4096,
+    "sha256": "639c1cc42b0ec84dd22c426bd5591a815c4b2369236a78545636f52e337ab652"
+  },
+  "menu-shadow-e115d000.bin": {
+    "offset": "0xa5000",
+    "bytes": 4096,
+    "sha256": "3519ff26798495fc7bc6089b26ecb3542f913047405d06d3c83377fdd963473e"
+  },
+  "menu-shadow-e091a000.bin": {
+    "offset": "0xa6000",
+    "bytes": 4096,
+    "sha256": "e943079c62c49d566e26295ac9bb6276fd88f0bb88db7808a8add6d3a71632b8"
+  },
+  "menu-shadow-e091b000.bin": {
+    "offset": "0xa7000",
+    "bytes": 4096,
+    "sha256": "ee203fe7505174643475756f3d10cc1af6cd2adb087e6de50d839ddead54b6cc"
+  },
+  "menu-shadow-e0b30000.bin": {
+    "offset": "0xbc000",
+    "bytes": 4096,
+    "sha256": "24af682951dcb662a499613940dcff30d58e72ef2933bfe3e19d5c590366b0e6"
+  }
+}

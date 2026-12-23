@@ -1,0 +1,24 @@
+{
+  "ui_sections": [
+    {
+      "name": ".text",
+      "address": "0x780000",
+      "bytes": 18192
+    },
+    {
+      "name": ".rodata",
+      "address": "0x784710",
+      "bytes": 400
+    },
+    {
+      "name": ".data",
+      "address": "0x7848a0",
+      "bytes": 624
+    },
+    {
+      "name": ".bss",
+      "address": "0x784b10",
+      "bytes": 1216
+    }
+  ]
+}

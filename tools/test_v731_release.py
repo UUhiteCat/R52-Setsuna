@@ -1,0 +1,41 @@
+"""Offline regression of the Slim4 bundle and both S1 integrity fields."""
+from pathlib import Path
+import sys
+import unittest
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'tools'))
+from verify_v731 import verify, verify_startup
+
+ARCHIVE = ROOT/'dist/CFG2-Slim4/R52_V7_3_1_FW132.zip'
+
+
+class Release(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with zipfile.ZipFile(ARCHIVE) as z:
+            cls.main = z.read('AUTOEXEC.BIN')
+            cls.peer = z.read('S1_AUTOEXEC.BIN')
+
+    def test_complete_kit(self):
+        verify(ARCHIVE)
+
+    def test_reject_stale_component_or_installer(self):
+        # The retired S1 observer falls *inside* the checked repair module.
+        for pos in (0x2200, 0x4200, 0x5f00, 0x60c0, 0x1d66, 0x1d74, 0x1ddc, 0x1dea):
+            with self.subTest(offset=hex(pos)):
+                changed = bytearray(self.peer)
+                changed[pos] ^= 1
+                with self.assertRaisesRegex(ValueError, 'Outdated S1'):
+                    verify_startup(self.main, changed)
+
+    def test_reject_stale_pair(self):
+        changed = bytearray(self.main)
+        changed[0x178030] ^= 1
+        with self.assertRaisesRegex(ValueError, 'volume stamp'):
+            verify_startup(changed, self.peer)
+
+
+if __name__ == '__main__':
+    unittest.main()

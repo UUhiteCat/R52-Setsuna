@@ -1,0 +1,1 @@
+#define HQ_INITIAL_RING_ENTRY 0x403628ull

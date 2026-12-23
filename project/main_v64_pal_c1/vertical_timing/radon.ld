@@ -1,0 +1,1 @@
+SECTIONS { . = 0x7d7900; .text : { KEEP(*(.text.og60_radon_entry)) KEEP(*(.text*)) } .rodata : { *(.rodata*) } .data : { *(.data*) } __image_end = .; /DISCARD/ : { *(.comment*) *(.eh_frame*) *(.note*) } }

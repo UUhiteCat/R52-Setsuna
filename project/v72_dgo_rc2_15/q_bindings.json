@@ -1,0 +1,150 @@
+{
+  "firmware": "1.3.2",
+  "hooks": [
+    {
+      "name": "validate_available_pointer",
+      "address": "0xe0732590",
+      "mode": "after_block"
+    },
+    {
+      "name": "enumerate_available_pointer",
+      "address": "0xe0732804",
+      "mode": "after_block"
+    },
+    {
+      "name": "customizer_RAM_property_read",
+      "address": "0xe067c9d0",
+      "mode": "entry"
+    },
+    {
+      "name": "customizer_RAM_property_write",
+      "address": "0xe067c590",
+      "mode": "entry"
+    },
+    {
+      "name": "focus_and_open",
+      "address": "0xe0655870",
+      "mode": "entry"
+    },
+    {
+      "name": "saved_last_focus",
+      "address": "0xe0715a20",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_editable",
+      "address": "0xe0718060",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_bottom_style",
+      "address": "0xe0722420",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_value",
+      "address": "0xe0724b60",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_side_layout",
+      "address": "0xe0725f30",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_action",
+      "address": "0xe070ee80",
+      "mode": "entry"
+    },
+    {
+      "name": "customizer_icon",
+      "address": "0xe07ff790",
+      "mode": "entry"
+    },
+    {
+      "name": "safe_native_title_resource",
+      "address": "0xe072a970",
+      "mode": "entry"
+    },
+    {
+      "name": "customizer_visible_LUT_caption",
+      "address": "0xe07ffbc0",
+      "mode": "after_return"
+    },
+    {
+      "name": "customizer_Photo_Look_title",
+      "address": "0xe07fbda0",
+      "mode": "after_return"
+    },
+    {
+      "name": "customizer_caption_lifetime",
+      "address": "0xe07fc760",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_live_overlay",
+      "address": "0xe070e010",
+      "mode": "around"
+    },
+    {
+      "name": "Q_input_open_native_LUT_list",
+      "address": "0xe070f7c0",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_close_stop_and_terminate",
+      "address": "0xe070dc40",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_owned_change_flag",
+      "address": "0xe0724150",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_owned_side_icon",
+      "address": "0xe0726f10",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_LUT_bottom_list_summary",
+      "address": "0xe071bb70",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_LUT_legend",
+      "address": "0xe071f2d0",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_private_current_focus_read",
+      "address": "0xe06558a0",
+      "mode": "entry"
+    },
+    {
+      "name": "Q_private_last_focus_read",
+      "address": "0xe0715940",
+      "mode": "entry"
+    }
+  ],
+  "native": {
+    "x0 dialog,w1 native widget type,x2/x3 pos,x4/x5 size,w6 widget ID": "0xe0b896e0",
+    "x0 dialog,x1 int32*x,x2 int32*y,w3 widget": "0xe0b857d0",
+    "x0 dialog,w1 x,w2 y,w3 widget": "0xe0b856a0",
+    "x0 dialog,w1 width,w2 height,w3 widget": "0xe0b858d0",
+    "x0 dialog,w1 widget,x2 RAM UTF8": "0xe064d8d0",
+    "x0 dialog,w1 widget,w2 visible": "0xe064de10",
+    "x0 dialog,w1 property,x2 bytes,w3 count,w4 widget": "0xe0b85a80",
+    "x0 dialog flush": "0xe0b85e60",
+    "w0 side,w1 slot,w2 span; return low32 x/high32 y": "0xe0716890",
+    "native icon renderer; hooked for caption post-return": "0xe07ffbc0"
+  },
+  "RAM": {
+    "dialog": "0x25bdc8",
+    "focus": "0x25bdd0",
+    "left": "0x25c210",
+    "right": "0x25c240",
+    "customizer_base": "0x262cf0",
+    "available": "0xe172a328"
+  }
+}

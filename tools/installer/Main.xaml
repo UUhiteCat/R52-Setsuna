@@ -1,0 +1,1282 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CrazyLantern   ·   R52 安装助手" Width="1104" Height="778" MinWidth="914" MinHeight="570"
+        WindowStartupLocation="CenterScreen" Background="#F4F5F7"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#12141A"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <!-- Palette. App.cs keeps the same values for state colors. -->
+        <SolidColorBrush x:Key="Bg" Color="#F4F5F7"/>
+        <SolidColorBrush x:Key="Rail" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Inset" Color="#F4F5F7"/>
+        <SolidColorBrush x:Key="Line" Color="#E5E7EB"/>
+        <SolidColorBrush x:Key="LineStrong" Color="#D3D6DC"/>
+        <SolidColorBrush x:Key="Text1" Color="#12141A"/>
+        <SolidColorBrush x:Key="Text2" Color="#545B66"/>
+        <SolidColorBrush x:Key="Text3" Color="#8A909A"/>
+        <SolidColorBrush x:Key="Accent" Color="#2B8FE8"/>
+        <SolidColorBrush x:Key="AccentSoft" Color="#E8F3FE"/>
+        <SolidColorBrush x:Key="AccentInk" Color="#1769B8"/>
+        <SolidColorBrush x:Key="PrimaryBg" Color="#17191F"/>
+        <SolidColorBrush x:Key="PrimaryHover" Color="#30333B"/>
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Ok" Color="#16A06A"/>
+        <SolidColorBrush x:Key="OkSoft" Color="#E6F6EE"/>
+        <SolidColorBrush x:Key="OkInk" Color="#0E7A4F"/>
+        <SolidColorBrush x:Key="OnOk" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Bad" Color="#D9443F"/>
+        <SolidColorBrush x:Key="BadHover" Color="#C13631"/>
+        <SolidColorBrush x:Key="BadSoft" Color="#FDECEC"/>
+        <SolidColorBrush x:Key="BadSoftHover" Color="#FADADA"/>
+        <SolidColorBrush x:Key="BadInk" Color="#B4312C"/>
+        <SolidColorBrush x:Key="Warn" Color="#E08A00"/>
+        <SolidColorBrush x:Key="WarnSoft" Color="#FFF4DC"/>
+        <SolidColorBrush x:Key="WarnInk" Color="#8F5A00"/>
+        <SolidColorBrush x:Key="CaptionBg" Color="#001B3556"/>
+        <SolidColorBrush x:Key="CaptionInk" Color="#8A909A"/>
+        <SolidColorBrush x:Key="StatusInk" Color="#545B66"/>
+        <Thickness x:Key="CaptionPadding">0</Thickness>
+        <Thickness x:Key="TilePadding">22,19,22,20</Thickness>
+        <SolidColorBrush x:Key="Hover" Color="#0A000000"/>
+        <SolidColorBrush x:Key="Press" Color="#16000000"/>
+        <SolidColorBrush x:Key="NavActive" Color="#F1F2F4"/>
+        <SolidColorBrush x:Key="BrandTile" Color="#17191F"/>
+        <SolidColorBrush x:Key="Scrim" Color="#8C0B0D12"/>
+
+        <SolidColorBrush x:Key="RailPanel" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="RailText" Color="#545B66"/>
+        <SolidColorBrush x:Key="HeadingInk" Color="#12141A"/>
+        <SolidColorBrush x:Key="HintInk" Color="#545B66"/>
+        <SolidColorBrush x:Key="SignatureInk" Color="#315480"/>
+        <SolidColorBrush x:Key="SealBackground" Color="#E2EFFF"/>
+        <SolidColorBrush x:Key="SealInk" Color="#547FAF"/>
+        <SolidColorBrush x:Key="RailLabel" Color="#8A909A"/>
+        <SolidColorBrush x:Key="RailTitle" Color="#12141A"/>
+        <SolidColorBrush x:Key="RailInset" Color="#F4F5F7"/>
+
+        <!-- Ice crystal mark: six faceted arms around an isometric core. -->
+        <DrawingCollection x:Key="CrystalArm">
+            <GeometryDrawing Brush="#E6F6FF" Geometry="M64,32 L58.7,26.17 L51,24.5 Z"/>
+            <GeometryDrawing Brush="#8ED0FF" Geometry="M64,32 L51,24.5 L56.3,30.33 Z"/>
+            <GeometryDrawing Brush="#B8E4FF" Geometry="M64,32 L69.3,26.17 L77,24.5 Z"/>
+            <GeometryDrawing Brush="#5DB6F5" Geometry="M64,32 L77,24.5 L71.7,30.33 Z"/>
+            <GeometryDrawing Brush="#F4FBFF" Geometry="M64,7 L58.4,29 L64,50 Z"/>
+            <GeometryDrawing Brush="#8ED0FF" Geometry="M64,7 L69.6,29 L64,50 Z"/>
+        </DrawingCollection>
+        <DrawingImage x:Key="Crystal">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#00000000" Geometry="M0,0 H128 V128 H0 Z"/>
+                    <DrawingGroup Children="{StaticResource CrystalArm}"/>
+                    <DrawingGroup Transform="0.5,0.8660254,-0.8660254,0.5,87.4256,-23.4256" Children="{StaticResource CrystalArm}"/>
+                    <DrawingGroup Transform="-0.5,0.8660254,-0.8660254,-0.5,151.4256,40.5744" Children="{StaticResource CrystalArm}"/>
+                    <DrawingGroup Transform="-1,0,0,-1,128,128" Children="{StaticResource CrystalArm}"/>
+                    <DrawingGroup Transform="-0.5,-0.8660254,0.8660254,-0.5,40.5744,151.4256" Children="{StaticResource CrystalArm}"/>
+                    <DrawingGroup Transform="0.5,-0.8660254,0.8660254,0.5,-23.4256,87.4256" Children="{StaticResource CrystalArm}"/>
+                    <GeometryDrawing Brush="#F4FBFF" Geometry="M64,47 L78.7,55.5 L64,64 L49.3,55.5 Z"/>
+                    <GeometryDrawing Brush="#8ED0FF" Geometry="M49.3,55.5 L64,64 L64,81 L49.3,72.5 Z"/>
+                    <GeometryDrawing Brush="#3C9BEA" Geometry="M78.7,55.5 L78.7,72.5 L64,81 L64,64 Z"/>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <!-- 24 × 24 line icons -->
+        <Geometry x:Key="GCamera">M3,8.2 Q3,6.6 4.6,6.6 H7.6 L9.1,4.6 H14.9 L16.4,6.6 H19.4 Q21,6.6 21,8.2 V17.9 Q21,19.5 19.4,19.5 H4.6 Q3,19.5 3,17.9 Z M15.6,12.9 A3.6,3.6 0 1 1 8.4,12.9 A3.6,3.6 0 1 1 15.6,12.9 Z</Geometry>
+        <Geometry x:Key="GCard">M8,3 H15.6 L19,6.4 V19.4 Q19,21 17.4,21 H6.6 Q5,21 5,19.4 V6 Q5,3 8,3 Z M9.4,3.4 V7 M12.2,3.4 V7 M15,4.2 V7</Geometry>
+        <Geometry x:Key="GPower">M12,3.4 V11.4 M7.3,6.4 A7.2,7.2 0 1 0 16.7,6.4</Geometry>
+        <Geometry x:Key="GLog">M4.4,9.4 A8.2,8.2 0 1 1 4.6,15.2 M3.6,4.8 V9.6 H8.4 M12,7.8 V12.4 L15,14.4</Geometry>
+        <Geometry x:Key="GDevelopers">M5.5,8 A3.5,3.5 0 1 0 12.5,8 A3.5,3.5 0 1 0 5.5,8 M2.8,19.5 V18.5 C2.8,12.8 15.2,12.8 15.2,18.5 V19.5 M16,5.2 C19.8,6 19.8,10.6 16,11.5 M17.7,14.6 Q21.4,15.7 21.4,19.5</Geometry>
+        <Geometry x:Key="GExternal">M6,18 L18,6 M7.8,6 H18 V16.2</Geometry>
+        <Geometry x:Key="GHelp">M20.6,12 A8.6,8.6 0 1 1 3.4,12 A8.6,8.6 0 1 1 20.6,12 Z M9.6,9.6 C9.6,6.4 14.6,6.6 14.6,9.6 C14.6,11.6 12,11.6 12,14 M12,16.6 V16.9</Geometry>
+        <Geometry x:Key="GFeatures">M3.5,3.5 H10 V10 H3.5 Z M14,3.5 H20.5 V10 H14 Z M3.5,14 H10 V20.5 H3.5 Z M14,14 H20.5 V20.5 H14 Z</Geometry>
+        <Geometry x:Key="GMovie">M4,5.5 H14 Q16,5.5 16,7.5 V16.5 Q16,18.5 14,18.5 H4 Q2,18.5 2,16.5 V7.5 Q2,5.5 4,5.5 Z M16,10 L22,6.5 V17.5 L16,14</Geometry>
+        <Geometry x:Key="GCheck">M6.6,12.4 L10.2,16 L17.4,8.6</Geometry>
+        <Geometry x:Key="GArrow">M5,12 H18.6 M13.4,6.8 L18.6,12 L13.4,17.2</Geometry>
+        <Geometry x:Key="GShield">M12,3.2 L19,5.8 V11.4 C19,15.8 16,19 12,20.8 C8,19 5,15.8 5,11.4 V5.8 Z</Geometry>
+        <Geometry x:Key="GInfo">M20.6,12 A8.6,8.6 0 1 1 3.4,12 A8.6,8.6 0 1 1 20.6,12 Z M12,11 V16.4 M12,7.6 V7.9</Geometry>
+        <Geometry x:Key="GWarn">M10.6,4.6 Q12,2.4 13.4,4.6 L20.8,17.4 Q22,19.6 19.4,19.6 H4.6 Q2,19.6 3.2,17.4 Z M12,9.4 V13.6 M12,16.3 V16.5</Geometry>
+        <Geometry x:Key="GChevron">M0,0 L4.5,4.5 L9,0</Geometry>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Icon" TargetType="Path">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="StrokeThickness" Value="1.7"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text2}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="LineHeight" Value="21"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Subtle" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="19"/>
+        </Style>
+        <Style x:Key="FeatureName" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Width" Value="144"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style x:Key="FeatureRow" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,9,0,0"/>
+        </Style>
+        <Style x:Key="FeatureIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
+            <Setter Property="Stroke" Value="{DynamicResource AccentInk}"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Foreground" Value="{DynamicResource WarnInk}"/>
+        </Style>
+        <Style x:Key="Eyebrow" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text3}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+        </Style>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="{DynamicResource TilePadding}"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="Note" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource WarnSoft}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,11,14,11"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="CaptionPanel" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource CaptionBg}"/>
+            <Setter Property="Padding" Value="{DynamicResource CaptionPadding}"/>
+        </Style>
+        <Style x:Key="Chip" TargetType="Border">
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="9,3,10,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ChipText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Foreground" Value="{StaticResource Text2}"/>
+        </Style>
+        <Style x:Key="ChipDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="Height" Value="7"/>
+            <Setter Property="Margin" Value="0,1,7,0"/>
+            <Setter Property="Fill" Value="#A3A8B1"/>
+        </Style>
+        <Style x:Key="NumDot" TargetType="Border">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineStrong}"/>
+            <Setter Property="Background" Value="{StaticResource Rail}"/>
+        </Style>
+        <Style x:Key="ListNum" TargetType="Border">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="#F1F2F4"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+
+        <Style x:Key="FocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" CornerRadius="11" BorderThickness="2" BorderBrush="#2B8FE8" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineStrong}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <!-- Allow for the pixel rounding difference between a control and its parent row. -->
+                        <Border Name="Shell" Margin="0,1" SnapsToDevicePixels="True" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                            <Grid>
+                                <Border Name="Hover" CornerRadius="7"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{StaticResource Press}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Shell" Property="Background" Value="{DynamicResource Inset}"/>
+                                <Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource Line}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Text3}"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="{StaticResource OnPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBg}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource PrimaryHover}"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="{StaticResource BadInk}"/>
+            <Setter Property="Background" Value="{StaticResource BadSoft}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BadSoft}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource BadSoftHover}"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="DangerSolid" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Background" Value="{StaticResource Bad}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Bad}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource BadHover}"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Nav" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Text2}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Name="Shell" Background="{TemplateBinding Background}" CornerRadius="9" BorderThickness="1" BorderBrush="Transparent">
+                            <Grid>
+                                <Border Name="Hover" CornerRadius="8"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Background" Value="{StaticResource Press}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Shell" Property="Opacity" Value="0.5"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="DeveloperRow">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="44" Height="44" CornerRadius="22" Background="{Binding Tint}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding Ink}" FontFamily="Segoe UI" FontSize="19"
+                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Value}" FontSize="16"/>
+                    <TextBlock Text="{Binding Url}" Style="{StaticResource Subtle}" Margin="0,3,0,0"
+                               FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Path Grid.Column="2" Style="{StaticResource Icon}" Stroke="{DynamicResource AccentInk}"
+                      Data="{StaticResource GExternal}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource Text2}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Border Name="Box" Width="18" Height="18" CornerRadius="5" BorderThickness="1.5" VerticalAlignment="Top" Margin="0,1,0,0"
+                                    BorderBrush="{StaticResource LineStrong}" Background="{DynamicResource Surface}">
+                                <Path Name="Tick" Width="15" Height="15" Data="M3.2,7.6 L6.2,10.6 L11.8,4.8" Stroke="#FFFFFF" StrokeThickness="2"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Top" RecognizesAccessKey="True"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Text3}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource PrimaryBg}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PrimaryBg}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                  <Grid>
+                    <ToggleButton x:Name="Selection" Focusable="False" ClickMode="Press" Cursor="Hand"
+                                  IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+                      <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                          <Border Name="Field" Margin="0,1" SnapsToDevicePixels="True" BorderThickness="1" BorderBrush="{StaticResource LineStrong}" CornerRadius="8" Background="{DynamicResource Surface}">
+                            <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" Width="9" Height="5" Stroke="{StaticResource Text2}"
+                                  StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="{StaticResource GChevron}"/>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource Text3}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </ToggleButton.Template>
+                    </ToggleButton>
+                    <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" Margin="13,0,36,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" VerticalOffset="4">
+                      <Border Margin="0,0,10,12">
+                        <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="10" Padding="5" Background="{DynamicResource Surface}"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="1" MaxHeight="260">
+                          <Border.Effect><DropShadowEffect ShadowDepth="4" BlurRadius="16" Opacity="0.12" Color="#0B0D12"/></Border.Effect>
+                          <ScrollViewer><ItemsPresenter/></ScrollViewer>
+                        </Border>
+                      </Border>
+                    </Popup>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource Text1}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border Name="Row" Padding="10,8" CornerRadius="6" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Inset}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ScrollPage" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ScrollThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Name="Bar" Background="{StaticResource LineStrong}" CornerRadius="3" Margin="2"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="{StaticResource Text3}"/></Trigger>
+                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Background" Value="{StaticResource Text2}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton><RepeatButton Name="Less" Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton><RepeatButton Name="More" Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+                            <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                        </Track>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                                <Setter TargetName="Less" Property="Command" Value="ScrollBar.PageLeftCommand"/>
+                                <Setter TargetName="More" Property="Command" Value="ScrollBar.PageRightCommand"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="10"/>
+                    <Setter Property="MinHeight" Value="10"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Name="Backdrop" Background="{StaticResource Bg}">
+      <Grid Name="WinterScene" Opacity="0" IsHitTestVisible="False">
+        <Border Margin="236,0,0,0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#BA0F203A" Offset="0"/>
+                    <GradientStop Color="#AB1A304E" Offset="0.18"/>
+                    <GradientStop Color="#202C4564" Offset="0.38"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+      </Grid>
+      <Grid Name="Workspace" IsEnabled="False">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="236"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Name="SideRail" Background="{DynamicResource RailPanel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,22,14,16">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,30">
+                    <Grid Width="44" Height="44">
+                        <Border Name="BrandMark" Width="38" Height="38" CornerRadius="10" Background="{StaticResource BrandTile}">
+                            <Image Name="BrandCrystal" Width="31" Height="31" Stretch="Uniform" Source="{StaticResource Crystal}"/>
+                        </Border>
+                        <Border Name="WinterMark" CornerRadius="22" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0"/>
+                    </Grid>
+                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                        <Grid Height="22">
+                            <TextBlock Name="BrandName" Text="CrazyLantern" FontFamily="Bahnschrift, Segoe UI" FontWeight="SemiBold" FontSize="17" Foreground="{StaticResource Text1}"/>
+                            <TextBlock Name="WinterName" Text="WHITE ALBUM 2" FontFamily="Georgia, Cambria" FontWeight="SemiBold" FontSize="14" Foreground="#FFFBF3" Opacity="0"/>
+                        </Grid>
+                        <TextBlock Text="R52 安装助手" FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource RailInset}" CornerRadius="10" Padding="14,11,14,12" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="EOS R5 Mark II" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RailTitle}"/>
+                        <TextBlock FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,3,0,0" Text="支持固件 1.3.2  ·  插件 V7.3.1"/>
+                    </StackPanel>
+                </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Name="Navigation">
+                    <TextBlock Text="快速入门" Style="{StaticResource Eyebrow}" Foreground="{DynamicResource RailLabel}" Margin="11,0,0,8"/>
+                    <Button Name="NavFeatures" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource GFeatures}"/>
+                            <TextBlock Margin="12,0,0,0" Text="功能简介"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Name="NavHelp" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource GHelp}"/>
+                            <TextBlock Margin="12,0,0,0" Text="使用说明"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="设备管理" Style="{StaticResource Eyebrow}" Foreground="{DynamicResource RailLabel}" Margin="11,22,0,8"/>
+                    <Button Name="NavCard" Style="{StaticResource Nav}">
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Border Name="DotCard" Style="{StaticResource NumDot}">
+                                <Grid>
+                                    <TextBlock Name="NumCard" Text="1" HorizontalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource RailLabel}"/>
+                                    <Path Name="TickCard" Style="{StaticResource Icon}" Margin="-1.5" Stroke="{StaticResource OnOk}" StrokeThickness="2.1" Data="{StaticResource GCheck}" Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="存储卡" FontWeight="SemiBold"/>
+                                <TextBlock Name="NoteCard" Text="未检查" FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button Name="NavCam" Style="{StaticResource Nav}">
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Border Name="DotCam" Style="{StaticResource NumDot}">
+                                <Grid>
+                                    <TextBlock Name="NumCam" Text="2" HorizontalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource RailLabel}"/>
+                                    <Path Name="TickCam" Style="{StaticResource Icon}" Margin="-1.5" Stroke="{StaticResource OnOk}" StrokeThickness="2.1" Data="{StaticResource GCheck}" Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="机身 BOOT" FontWeight="SemiBold"/>
+                                <TextBlock Name="NoteCam" Text="未读取机身版本" FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <TextBlock Text="更多" Style="{StaticResource Eyebrow}" Foreground="{DynamicResource RailLabel}" Margin="11,24,0,8"/>
+                    <Button Name="NavCalibration" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="M3,18 H21 M4,15 V12 M8,15 V7 M12,15 V4 M16,15 V9 M20,15 V13"/>
+                            <TextBlock Margin="12,0,0,0" Text="DGO 黑电平矫正"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Name="NavCrm" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="M3,5 H21 V19 H3 Z M7,5 V19 M17,5 V19 M3,10 H7 M3,14 H7 M17,10 H21 M17,14 H21 M10,9 L14,12 L10,15 Z"/>
+                            <TextBlock Margin="12,0,0,0" Text="达芬奇 CRM 修复"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Name="NavLog" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource GLog}"/>
+                            <TextBlock Margin="12,0,0,0" Text="操作记录"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Name="NavAbout" Style="{StaticResource Nav}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource GInfo}"/>
+                            <TextBlock Margin="12,0,0,0" Text="关于软件"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+        <DockPanel Name="MainPane" Grid.Column="1">
+            <Grid DockPanel.Dock="Bottom">
+                <Border Name="FooterPaper" Margin="0,3,0,0" Background="{StaticResource Rail}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"/>
+                <Border Name="StatusBar" Margin="36,12,36,14" CornerRadius="11" Padding="16,10" Background="{DynamicResource CaptionBg}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="15,0,0,0">
+                            <Path Style="{StaticResource Icon}" Width="17" Height="17" Stroke="{DynamicResource CaptionInk}" StrokeThickness="1.5" Data="{StaticResource GShield}" Stretch="Uniform" Margin="0,0,5,0"/>
+                            <TextBlock Name="Admin" Foreground="{DynamicResource CaptionInk}" FontSize="12" Text="普通权限"/>
+                        </StackPanel>
+                        <Ellipse Name="StatusDot" Width="7" Height="7" Margin="0,1,10,0" Fill="#A3A8B1"/>
+                        <TextBlock Name="StatusText" Foreground="{DynamicResource StatusInk}" Text="请插入读卡器并刷新列表。" FontSize="12.5" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+            <Grid Name="PageHeader" DockPanel.Dock="Top" Margin="36,20,36,14">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Name="PageTitle" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource HeadingInk}" Text="存储卡"/>
+                    <TextBlock Name="PageHint" Foreground="{DynamicResource HintInk}" Style="{StaticResource Body}" Margin="0,4,8,0" Text="使用读卡器管理启动卡和 V7.3.1 插件文件，无需连接相机。"/>
+                </StackPanel>
+                <Border Name="StateBox" Grid.Column="1" Style="{StaticResource Chip}" Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Name="StateLight" Style="{StaticResource ChipDot}"/>
+                        <TextBlock Name="StateLabel" Style="{StaticResource ChipText}" Text="等待读取"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <Grid>
+            <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Name="Pages" Margin="36,0,36,0">
+
+                    <StackPanel Name="Card">
+                        <Border Name="Elevation" Style="{StaticResource Note}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Name="Elevate" VerticalAlignment="Center" Margin="12,0,0,0" Content="以管理员身份继续"/>
+                                <Path Name="ElevationIcon" Style="{StaticResource Icon}" VerticalAlignment="Center" Stroke="{DynamicResource Warn}" Data="{StaticResource GShield}" Margin="0,0,10,0"/>
+                                <TextBlock Name="ElevationMessage" Style="{StaticResource Hint}" VerticalAlignment="Center" Text="管理存储卡需要管理员权限。请确认 Windows 提示，然后刷新读卡器列表。"/>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="USB 读卡器  ·  exFAT  ·  512 B 扇区"/>
+                                    <TextBlock Style="{StaticResource Heading}" Text="目标存储卡"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,13,0,0">
+                                    <Button Name="Reload" DockPanel.Dock="Right" Content="刷新列表" Margin="8,0,0,0"/>
+                                    <Button Name="Inspect" DockPanel.Dock="Right" Content="检查存储卡" Style="{StaticResource Primary}" Margin="8,0,0,0"/>
+                                    <Grid>
+                                        <ComboBox Name="Targets" FontSize="13.5" VerticalContentAlignment="Center"/>
+                                        <TextBlock Name="TargetHint" IsHitTestVisible="False" Margin="14,0,36,0" FontSize="13.5" Foreground="{DynamicResource Text3}" Text="请先刷新，再选择盘符" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Name="TargetNote" Style="{StaticResource Subtle}" Margin="0,9,0,0" Text="将存储卡插入 USB 读卡器，点击「刷新列表」。"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border Name="BinsChip" DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="12,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Name="BinsDot" Style="{StaticResource ChipDot}"/>
+                                            <TextBlock Name="Bins" Style="{StaticResource ChipText}" Text="未检查"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Heading}" Text="插件文件"/>
+                                        <Border Background="#F1F2F4" CornerRadius="5" Padding="6,1,6,2" Margin="9,1,0,0" VerticalAlignment="Center">
+                                            <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text2}" Text="V7.3.1 · CFG2 Slim4"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,6,0,14" Text="写入时替换两份启动 BIN，补齐缺少的默认资源，保留已有配置。操作前可预览文件清单。"/>
+                                <WrapPanel>
+                                    <Button Name="Install" Content="写入完整卡包" Style="{StaticResource Primary}" Margin="0,0,8,0"/>
+                                    <Button Name="Remove" Content="移除卡包" Style="{StaticResource Danger}" Margin="0,0,18,0"/>
+                                    <CheckBox Name="Purge" VerticalAlignment="Center" Content="移除时清理插件配置和 LUT 缓存" Margin="0,9,0,9"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border Name="MarkerChip" DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="12,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Name="MarkerDot" Style="{StaticResource ChipDot}"/>
+                                            <TextBlock Name="Marker" Style="{StaticResource ChipText}" Text="未检查"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Heading}" Text="存储卡启动标记"/>
+                                </DockPanel>
+                                <TextBlock Name="BackupText" Style="{StaticResource Body}" Margin="0,6,0,14" Text="设置时将原始启动区备份到本机。清除时优先匹配并恢复原始备份。"/>
+                                <WrapPanel>
+                                    <Button Name="Mark" Style="{StaticResource Primary}" Content="设置卡标记" Margin="0,0,8,0"/>
+                                    <Button Name="Clear" Style="{StaticResource Danger}" Content="清除卡标记" Margin="0,0,8,0"/>
+                                    <Button Name="Backup" Content="选择备份恢复…"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Name="CardReminder" Style="{StaticResource CaptionPanel}" Margin="0,2,0,0">
+                            <DockPanel>
+                                <Path Style="{StaticResource Icon}" Width="17" Height="17" Stretch="Uniform" Stroke="{DynamicResource CaptionInk}" StrokeThickness="1.5" Data="{StaticResource GInfo}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                                <TextBlock Style="{StaticResource Subtle}" Foreground="{DynamicResource CaptionInk}" Text="移除最后一张启动卡前，请先关闭机身 BOOT。操作期间保持读卡器连接。"/>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="Cam" Visibility="Collapsed">
+                        <Border Style="{StaticResource Tile}" Padding="0">
+                            <StackPanel>
+                                <Grid Margin="22,16,22,12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Border Name="HeroIcon" Width="54" Height="54" CornerRadius="14" Background="#F1F2F4" VerticalAlignment="Center">
+                                        <Path Name="HeroGlyph" Style="{StaticResource Icon}" Stroke="{StaticResource Text2}" Data="{StaticResource GCamera}" RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform><ScaleTransform ScaleX="1.15" ScaleY="1.15"/></Path.RenderTransform>
+                                        </Path>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="18,0,18,0" VerticalAlignment="Center">
+                                        <TextBlock Name="VersionTitle" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Text1}" Text="读取机身版本"/>
+                                        <TextBlock Name="VersionHint" Style="{StaticResource Body}" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <Button Name="ReadVersion" Grid.Column="2" Style="{StaticResource Primary}" Content="读取机身版本" MinWidth="120" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Border Style="{StaticResource Note}" Margin="22,0,22,12" Padding="12,8">
+                                    <DockPanel>
+                                        <Path Style="{StaticResource Icon}" Stroke="{DynamicResource Warn}" Data="{StaticResource GWarn}" Margin="0,0,9,0" VerticalAlignment="Top"/>
+                                        <TextBlock Name="CameraSoftwareReminder" Style="{StaticResource Hint}" Text="请完全退出电脑上的 EOS Utility 等佳能相机软件，否则可能导致连接失败。"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border Height="1" Background="{DynamicResource Line}"/>
+                                <Grid Margin="22,11,22,13">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Style="{StaticResource Subtle}" Text="相机型号"/>
+                                        <TextBlock Name="ModelValue" Style="{StaticResource Value}" Text="等待读取"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Style="{StaticResource Subtle}" Text="机身固件"/>
+                                        <TextBlock Name="VersionValue" Style="{StaticResource Value}" Text="等待读取"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource Subtle}" Text="内置卡包"/>
+                                        <TextBlock Style="{StaticResource Value}" Text="V7.3.1 · CFG2 Slim4"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Name="BootControls" Visibility="Collapsed" Style="{StaticResource Tile}" Padding="22,12">
+                            <DockPanel>
+                                <Button Name="Query" DockPanel.Dock="Right" Content="查询机身状态" Style="{StaticResource Primary}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <CheckBox Name="Idle"><TextBlock TextWrapping="Wrap" Text="两个卡槽均为空，相机已开机并处于待机状态"/></CheckBox>
+                                    <TextBlock Name="CamNote" Style="{StaticResource Subtle}" Margin="26,5,0,0" Text="查询完成后会自动结束 USB 服务。"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Heading}" Text="机身启动设置"/>
+                                <UniformGrid Columns="2" Margin="0,14,0,16">
+                                    <Border Background="{DynamicResource Inset}" Margin="0,0,6,0" CornerRadius="10" Padding="16,13,16,14">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Subtle}" Text="主处理器  ·  Main"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                <Ellipse Name="MainLight" Width="8" Height="8" Margin="0,1,9,0" Fill="#A3A8B1"/>
+                                                <TextBlock Name="MainState" Text="—" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Text2}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource Inset}" Margin="6,0,0,0" CornerRadius="10" Padding="16,13,16,14">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Subtle}" Text="协处理器  ·  S1"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                <Ellipse Name="SubLight" Width="8" Height="8" Margin="0,1,9,0" Fill="#A3A8B1"/>
+                                                <TextBlock Name="SubState" Text="—" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Text2}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <WrapPanel>
+                                    <Button Name="Enable" Style="{StaticResource Primary}" Content="开启机身 BOOT" Margin="0,0,8,0"/>
+                                    <Button Name="Disable" Style="{StaticResource Danger}" Content="关闭机身 BOOT"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Note}" Margin="0">
+                            <DockPanel>
+                                <Path Style="{StaticResource Icon}" Stroke="{DynamicResource Warn}" Data="{StaticResource GWarn}" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                <TextBlock Style="{StaticResource Hint}" Text="机身 BOOT 是持久设置。开启后若带卡启动，至少一张卡需有启动标记和完整卡包。"/>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="Crm" Visibility="Collapsed">
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border Name="CrmChip" DockPanel.Dock="Right" Style="{StaticResource Chip}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Name="CrmDot" Style="{StaticResource ChipDot}"/>
+                                            <TextBlock Name="CrmLabel" Style="{StaticResource ChipText}" Text="未检查"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="DaVinci Resolve" Style="{StaticResource Heading}"/>
+                                </DockPanel>
+                                <TextBlock Name="CrmPath" Style="{StaticResource Body}" Margin="0,10,0,3" Text="检测默认安装目录，或手动选择 Resolve.exe。"/>
+                                <TextBlock Name="CrmInfo" Style="{StaticResource Subtle}"/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Name="ScanCrm" MinWidth="124" Content="重新检测" Margin="0,4,8,4"/>
+                                    <Button Name="PickCrm" MinWidth="184" Content="选择 Resolve.exe…" Margin="0,4,8,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ComboBox Name="CrmMode" Width="224" Margin="12,4,0,4" DockPanel.Dock="Right" SelectedIndex="0" AutomationProperties.Name="CRM">
+                                        <ComboBoxItem Content="CPU + CUDA"/>
+                                        <ComboBoxItem Content="CPU + CUDA + OpenCL"/>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Heading}" Text="解码路径"/>
+                                </DockPanel>
+                                <TextBlock Name="CrmModeHint" Style="{StaticResource Body}" Margin="0,10,0,0"/>
+                                <TextBlock Name="CrmBackup" Style="{StaticResource Subtle}" Margin="0,6,0,0"/>
+                                <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,10"/>
+                                <WrapPanel>
+                                    <Button Name="ElevateCrm" MinWidth="196" Content="以管理员身份继续" Style="{StaticResource Primary}" Margin="0,4,8,4"/>
+                                    <Button Name="ApplyCrm" MinWidth="128" Content="应用修复" Style="{StaticResource Primary}" Margin="0,4,8,4"/>
+                                    <Button Name="RestoreCrm" MinWidth="148" Content="还原原版" Margin="0,4,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Name="CrmReminder" Style="{StaticResource Note}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" FontWeight="SemiBold" Text="操作前请完全退出达芬奇，并做好文件备份"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="备份路径（相对于 Resolve.exe 所在目录）  .\CrmSdk.dll.R52-original.bak"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Name="Log" Visibility="Collapsed">
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button Name="LogsFolder" DockPanel.Dock="Right" Content="打开记录目录"/>
+                                    <TextBlock Style="{StaticResource Heading}" Text="本次会话"/>
+                                </DockPanel>
+                                <Border Background="{DynamicResource Inset}" CornerRadius="10" Margin="0,14,0,0" Height="312">
+                                    <Grid>
+                                        <TextBox Name="History" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="12,12" TextWrapping="Wrap"
+                                                 FontFamily="Consolas, Microsoft YaHei UI" Foreground="{StaticResource Text1}" FontSize="12.5" VerticalScrollBarVisibility="Auto"/>
+                                        <StackPanel IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=History}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <Path Style="{StaticResource Icon}" Stroke="{StaticResource Text3}" Data="{StaticResource GLog}" HorizontalAlignment="Center"/>
+                                            <TextBlock Style="{StaticResource Subtle}" Margin="0,8,0,0" TextAlignment="Center" Text="暂无操作。读取版本、检查存储卡等操作会记录在这里。"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CaptionPanel}">
+                            <TextBlock Name="LogPath" Style="{StaticResource Subtle}" Foreground="{DynamicResource CaptionInk}"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="Features" Visibility="Collapsed">
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource FeatureIcon}" Data="{StaticResource GCamera}"/>
+                                    <TextBlock Style="{StaticResource Heading}" Text="照片拍摄"/>
+                                </StackPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="双增益 DGO RAW"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="合并同一次曝光的高、低增益读出，为亮部保留更多档位，减少高光剪切。支持全幅和 1.6× 裁切。&#10;机械快门和电子前帘支持单拍、L 和 H。已内置参考标定，可在「更多」中进行黑电平矫正。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="照片 LUT 与 Q 速控"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="取景时预览色彩，拍出带调色效果的 JPEG。最多导入 16 个 LUT，RAW 保留原始数据。&#10;在 Q 速控中切换 LUT，在「照片 LUT」菜单按 INFO 调整曝光、饱和度和对比度。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="智能连拍缓存管理"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="实时显示缓存容量条，在缓存将满时自动进入慢速连拍。支持自定义缓存清理时的连拍速度和恢复全速连拍的缓存余量，以适配不同存储卡。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="自定义电子快门音"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="将不超过 2 秒的 PCM WAV 放入启动卡的 CFG/SOUND 文件夹，重启后即可在全电子快门下使用。"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource FeatureIcon}" Data="{StaticResource GMovie}"/>
+                                    <TextBlock Style="{StaticResource Heading}" Text="短片拍摄"/>
+                                </StackPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="Open Gate RAW"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="以 3:2 画幅录制 8K RAW 或 4K SRAW，为后期横屏、竖屏裁切留出空间。&#10;可选全采样（Full）或纵向合并（Binned）。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="4K60 FINE 超采样"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="支持 59.94P（NTSC）和 50P（PAL）。在兼容的 4K DCI 或 UHD 模式下选择 FINE 即可。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="变形镜头监看"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="取景和回放时可选择 1.25× 到 2.00× 的还原倍率，录制文件保持原始尺寸。"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource FeatureIcon}" Data="{StaticResource GFeatures}"/>
+                                    <TextBlock Style="{StaticResource Heading}" Text="双卡与菜单"/>
+                                </StackPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="双卡拍摄"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="可从 SD 卡启动插件，用 CFexpress 卡记录照片和短片。配置、LUT 和音效随启动卡加载。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="双语菜单"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="机身设为简体中文时显示中文，其他语言显示英文。RAW 短片规格和确认提示保留英文。"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="Help" Visibility="Collapsed">
+                        <Border Name="QuickSteps" Style="{StaticResource Tile}" Padding="22,16,22,17">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="10"/><RowDefinition/></Grid.RowDefinitions>
+                                <TextBlock Style="{StaticResource Eyebrow}" FontSize="12.5" Foreground="{StaticResource Text2}" Text="安装"/>
+                                <WrapPanel Grid.Column="1">
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="1  写入卡包"/></Border>
+                                    <Path Style="{StaticResource Icon}" Stroke="{StaticResource Text3}" StrokeThickness="1.4" Data="{StaticResource GArrow}" Margin="6,0"/>
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="2  设置卡标记"/></Border>
+                                    <Path Style="{StaticResource Icon}" Stroke="{StaticResource Text3}" StrokeThickness="1.4" Data="{StaticResource GArrow}" Margin="6,0"/>
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="3  开启机身 BOOT"/></Border>
+                                </WrapPanel>
+                                <TextBlock Grid.Row="2" Style="{StaticResource Eyebrow}" FontSize="12.5" Foreground="{StaticResource Text2}" Text="移除"/>
+                                <WrapPanel Grid.Row="2" Grid.Column="1">
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="1  关闭机身 BOOT"/></Border>
+                                    <Path Style="{StaticResource Icon}" Stroke="{StaticResource Text3}" StrokeThickness="1.4" Data="{StaticResource GArrow}" Margin="6,0"/>
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="2  清除卡标记"/></Border>
+                                    <Path Style="{StaticResource Icon}" Stroke="{StaticResource Text3}" StrokeThickness="1.4" Data="{StaticResource GArrow}" Margin="6,0"/>
+                                    <Border Style="{StaticResource Chip}"><TextBlock Style="{StaticResource ChipText}" Text="3  移除卡包"/></Border>
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Heading}" Text="安装"/>
+                                    <TextBlock Style="{StaticResource Subtle}" Margin="10,1,0,0" Text="先准备卡，再开启机身 BOOT"/>
+                                </StackPanel>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                    <Border Style="{StaticResource ListNum}"><TextBlock Text="1" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Text2}" HorizontalAlignment="Center"/></Border>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,10" VerticalAlignment="Top" Text="将 exFAT 存储卡插入 USB 读卡器。存储卡可以独立管理，无需连接相机。"/>
+                                    <Border Grid.Row="1" Style="{StaticResource ListNum}"><TextBlock Text="2" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Text2}" HorizontalAlignment="Center"/></Border>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,10" VerticalAlignment="Top" Text="在「存储卡」页以管理员身份继续，刷新列表并检查目标卡。写入卡包，设置卡标记后安全弹出。"/>
+                                    <Border Grid.Row="2" Style="{StaticResource ListNum}"><TextBlock Text="3" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Text2}" HorizontalAlignment="Center"/></Border>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,0,10" VerticalAlignment="Top" Text="需要设置机身时，让相机无卡开机并连接 USB。在「机身 BOOT」页读取机身版本，确认无卡且空闲后查询状态，按需开启。"/>
+                                    <Border Grid.Row="3" Style="{StaticResource ListNum}"><TextBlock Text="4" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Text2}" HorizontalAlignment="Center"/></Border>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Top" Text="确认服务已结束，断开 USB 并正常关机。插入备好的启动卡，再开机。双卡时只在一张卡上安装插件。"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Heading}" Text="完整移除"/>
+                                    <TextBlock Style="{StaticResource Subtle}" Margin="10,1,0,0" Text="先关闭机身 BOOT"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,10,0,0" Text="无卡开机并连接 USB。在「机身 BOOT」页读取版本，查询并关闭机身 BOOT。确认两侧均已关闭后断线关机。将卡接入读卡器，清除标记，再移除卡包。原始启动区备份保存在「操作记录」的 CardBackups 文件夹中。"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Heading}" Text="适用范围"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0" Text="支持 Windows 10 / 11 x64、USB 读卡器、单 FAT 的 exFAT 1.0 卡和 512 字节逻辑扇区。DGO 配套表已放在 CFG/DGO_CFG 下，默认关闭。相机操作中请保持供电和 USB 连接。"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="Calibration" Visibility="Collapsed">
+                        <StackPanel.Resources>
+                            <Style x:Key="FrameRange" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+                                <Setter Property="Width" Value="72"/>
+                                <Setter Property="VerticalAlignment" Value="Top"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+                                <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{DynamicResource AccentSoft}" Margin="8,0,0,0">
+                                        <TextBlock Style="{StaticResource ChipText}" Foreground="{DynamicResource AccentInk}" Text="64 张暗场 · 1 个目录"/>
+                                    </Border>
+                                    <TextBlock Text="准备启动卡和相机" TextWrapping="Wrap" Style="{StaticResource Heading}"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,10,0,0" Text="将固件启动卡插入电脑后，请先将以下三个文件备份到电脑，再从卡内 /CFG/DGO_CFG/ 目录移除它们。"/>
+                                <Grid Margin="0,8,0,2">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,0,14,4" FontWeight="SemiBold" Foreground="{DynamicResource AccentInk}" Text="备份后移除"/>
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,0,0,4" Grid.Column="1" FontFamily="Consolas" Text="DGOBLK.CFG   DGOLOW.CFG   DGOAPS.CFG"/>
+                                    <TextBlock Style="{StaticResource Body}" Grid.Row="1" FontWeight="SemiBold" Foreground="{StaticResource OkInk}" Text="保留在卡内"/>
+                                    <TextBlock Style="{StaticResource Body}" Grid.Row="1" Grid.Column="1" FontFamily="Consolas" Text="DGO28.TBL   DGORAW.CFG"/>
+                                </Grid>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,7,0,0" FontWeight="SemiBold" Foreground="{DynamicResource AccentInk}" Text="安全弹出启动卡，装回相机并冷启动。在照片菜单开启 DGO RAW 后拍摄，全程不要装回校正文件。"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,7,0,0" Text="用最常用的一支镜头，变焦镜头固定焦距。盖严镜头盖，暗室拍摄。选择 M、MF、机械快门或电子前帘单张、无损 RAW。关闭自动 ISO、HDR PQ、双核 RAW、长曝光降噪和照片 LUT。"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel Name="CompletePlan">
+                                <DockPanel>
+                                    <Button Name="SavePlan" DockPanel.Dock="Right" Content="保存拍摄清单" Padding="14,0" Margin="10,1,0,1"/>
+                                    <TextBlock Text="按顺序拍摄 64 张" TextWrapping="Wrap" Style="{StaticResource Heading}"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,9,0,0" Text="固定三档光圈。大光圈用全开，中光圈从全开收一档，小光圈从全开至少收两档，符合条件时可用 F8。"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,3,0,0" Text="近焦调到最近对焦距离，远焦调到无限远。"/>
+                                <Border Background="{DynamicResource Inset}" CornerRadius="8" Padding="12,8" Margin="0,11,0,0">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,0,15,0" Text="六档 ISO"/>
+                                        <TextBlock Name="DarkIsos" Style="{StaticResource Body}" FontFamily="Consolas" Foreground="{StaticResource Text1}" Text="100   125   160   200   250   320"/>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource Heading}" FontSize="13.5" Margin="0,14,0,0" Text="全幅 · 小光圈"/>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="01–24"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="远焦。依次拍六档 ISO，每档先拍 1/125 秒两张，再拍 1/4 秒两张。"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="25–48"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="近焦。按相同的 ISO 和快门顺序再拍一轮。"/>
+                                </DockPanel>
+                                <Border Height="1" Margin="0,14,0,13" Background="{DynamicResource Line}"/>
+                                <TextBlock Style="{StaticResource Heading}" FontSize="13.5" Text="最后 16 张 · 固定 1/125 秒"/>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="49–51"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="1.6× 裁切，ISO 250。依次拍小光圈近焦、中光圈近焦、中光圈远焦，各一张。"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="52–57"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="1.6× 裁切，小光圈远焦。六档 ISO 依次各拍一张。"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="58–62"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="1.6× 裁切，大光圈远焦。ISO 100、125、160、200、320 各一张，跳过 250。"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="63"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="1.6× 裁切，大光圈近焦，ISO 200 拍一张。"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,7,0,0">
+                                    <TextBlock Style="{StaticResource FrameRange}" Text="64"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="切回全幅，大光圈远焦，ISO 200 拍一张。"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Tile}">
+                            <StackPanel>
+                                <TextBlock Text="一次计算三份校正文件" Style="{StaticResource Heading}"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,8,0,12" Text="将这 64 张原始 CR3 放在电脑上的同一个文件夹中，无需改名或分组。"/>
+                                <DockPanel>
+                                    <Button Name="PickDark" DockPanel.Dock="Left" Content="选择暗场目录" Margin="0,0,14,0"/>
+                                    <TextBlock Name="DarkFolder" VerticalAlignment="Center" Style="{StaticResource Body}"/>
+                                </DockPanel>
+                                <CheckBox Name="DarkConfirm" Margin="0,16,0,14">
+                                    <TextBlock Text="确认所有样片均在 DGO 模式下正确拍摄" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <WrapPanel>
+                                    <Button Name="ComputeDark" Content="计算校正文件" Style="{StaticResource Primary}" IsEnabled="False" Margin="0,1,10,1"/>
+                                    <Button Name="OpenDark" Content="打开结果目录" Visibility="Collapsed" Margin="0,1"/>
+                                </WrapPanel>
+                                <TextBlock Name="DarkResult" Style="{StaticResource Body}" Margin="0,12,0,0" Foreground="{DynamicResource AccentInk}" Visibility="Collapsed"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,12,0,0" Text="计算成功后，关机取卡。将结果中 CFG/DGO_CFG 下的三份新校正文件复制到启动卡同一目录，保留 DGO28.TBL 和 DGORAW.CFG。旧备份只用于回退。"/>
+                                <TextBlock Style="{StaticResource Body}" Margin="0,5,0,0" Text="请查看报告，确认哪些项目沿用了参考值。安全弹出后装卡，冷启动生效。"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Name="About" Visibility="Collapsed">
+                        <Border Style="{StaticResource Tile}" Padding="22,14,22,13">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button Name="OpenRepository" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                            Margin="12,0,0,0" Content="打开项目仓库"/>
+                                    <Border DockPanel.Dock="Left" Background="{StaticResource BrandTile}" CornerRadius="11"
+                                            Width="44" Height="44" VerticalAlignment="Center" Margin="0,0,14,0">
+                                        <Image Source="{StaticResource Crystal}" Width="35" Height="35"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="R52-Setsuna   ·   V7.3.1 CFG2 Slim4" Style="{StaticResource Value}" Margin="0" FontSize="16"/>
+                                        <TextBlock Name="DeveloperRepoUrl" Style="{StaticResource Subtle}" FontSize="13"
+                                                   Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,8"/>
+                                <DockPanel>
+                                    <ComboBox Name="LanguageChoice" DockPanel.Dock="Right" Width="168" Margin="10,6,0,6"
+                                              AutomationProperties.Name="Language / 语言">
+                                        <ComboBoxItem Content="简体中文"/>
+                                        <ComboBoxItem Content="English"/>
+                                    </ComboBox>
+                                    <TextBlock Text="界面语言   /   Language" Style="{StaticResource Heading}"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button Name="License" DockPanel.Dock="Right" MinWidth="168" Margin="10,6,0,6" Content="查看运行库许可"/>
+                                    <TextBlock Text="Python 3.12  ·  NumPy  ·  LibRaw" TextWrapping="Wrap" Style="{StaticResource Heading}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Tile}" Padding="11,16,11,6">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Heading}" Margin="11,0,0,4" Text="开发者"/>
+                                <StackPanel Name="Profiles"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Name="Signature" Style="{StaticResource Tile}" Padding="0" Margin="0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Offset="0" Color="#F6FAFF"/>
+                                    <GradientStop Offset="0.48" Color="#FFFFFF"/>
+                                    <GradientStop Offset="1" Color="#EDF5FF"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid Height="72" Margin="18,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Name="Staff" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
+                                         Margin="18,0,0,0" MaxWidth="355" Stretch="Uniform" IsHitTestVisible="False">
+                                    <Canvas Width="350" Height="68">
+                                        <Canvas.OpacityMask>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Offset="0" Color="Transparent"/>
+                                                <GradientStop Offset="0.42" Color="#99FFFFFF"/>
+                                                <GradientStop Offset="0.90" Color="#BDFFFFFF"/>
+                                                <GradientStop Offset="1" Color="#40FFFFFF"/>
+                                            </LinearGradientBrush>
+                                        </Canvas.OpacityMask>
+                                        <Path Stroke="#94B6DD" StrokeThickness="0.85" Data="M0,25 C124,-6 207,63 350,9 M0,30 C124,-1 207,68 350,14 M0,35 C124,4 207,73 350,19 M0,40 C124,9 207,78 350,24 M0,45 C124,14 207,83 350,29"/>
+                                        <Path Fill="#688BB8" Data="M102,34 C102,29 112,27 112,31 C112,36 102,39 102,34 M111,32 V11 L129,14 V31 H128 V18 L112,15 V32 Z M119,34 C119,29 129,27 129,31 C129,36 119,39 119,34 M186,49 C186,44 196,42 196,46 C196,51 186,54 186,49 M195,47 V24 H196 Q197,28 201,30 Q207,34 201,40 Q204,33 196,31 V47 Z M269,41 C269,36 279,34 279,38 C279,43 269,46 269,41 M278,39 V18 L298,11 V30 H297 V16 L279,22 V39 Z M288,32 C288,27 298,25 298,29 C298,34 288,37 288,32"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Name="SnowSeal" CornerRadius="20" Width="40" Height="40" Background="{DynamicResource SealBackground}" Margin="2,0,15,0">
+                                        <Path Width="24" Height="24" Stroke="{DynamicResource SealInk}" Name="Snowflake" StrokeLineJoin="Round"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="1.4"
+                                              Data="M12,1 V23 M8.7,3.5 L12,6.4 L15.3,3.5 M8.7,20.5 L12,17.6 L15.3,20.5 M2.5,6.5 L21.5,17.5 M3,10.5 L7.2,9.2 L6.4,5 M17.6,19 L16.8,14.8 L21,13.5 M2.5,17.5 L21.5,6.5 M3,13.5 L7.2,14.8 L6.4,19 M17.6,5 L16.8,9.2 L21,10.5"/>
+                                    </Border>
+                                    <TextBlock Name="FamilyName" Text="Ogiso" FontSize="22" FontStyle="Italic" FontFamily="Georgia"
+                                               Margin="3,0,4,0" Foreground="{DynamicResource SignatureInk}" VerticalAlignment="Center"/>
+                                    <Grid Width="98" Height="37" VerticalAlignment="Center">
+                                        <TextBox Name="NameEntry" AutomationProperties.Name="名字 / Given name" ToolTip="名字"
+                                                 FontSize="22" FontFamily="Georgia" FontStyle="Italic" MaxLength="24" Padding="0"
+                                                 BorderThickness="0" Background="Transparent" TextAlignment="Left"
+                                                 VerticalContentAlignment="Center" Foreground="{DynamicResource SignatureInk}" CaretBrush="{DynamicResource SignatureInk}"/>
+                                        <Border Name="InkLine" VerticalAlignment="Bottom" Margin="3,0,3,3" IsHitTestVisible="False"
+                                                SnapsToDevicePixels="False" UseLayoutRounding="False" CornerRadius="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#94ADC9"/>
+                                                    <Setter Property="Height" Value="1.5"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouseOver,ElementName=NameEntry}" Value="True">
+                                                            <Setter Property="Background" Value="#598BC7"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsKeyboardFocused,ElementName=NameEntry}" Value="True">
+                                                            <Setter Property="Background" Value="#598BC7"/>
+                                                            <Setter Property="Height" Value="2"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Name="TrackInfo" Orientation="Horizontal" IsHitTestVisible="False" Opacity="0" Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                    <StackPanel Name="TrackMeter" Orientation="Horizontal" Margin="15,0,0,0">
+                                        <Border Width="1" Background="#59BBD4FA" Margin="0,3,20,3"/>
+                                        <Path Stroke="#B5D5FC" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              VerticalAlignment="Center" Margin="0,0,11,0" Data="M1,9 V15 M5,5 V19 M9,8 V16 M13,1 V23 M17,6 V18 M21,9 V15"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Answer" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="14"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                            <TextBlock Name="Composer" Foreground="#C3DAFA" FontSize="12" TextWrapping="NoWrap">衣笠道雄</TextBlock>
+                                            <TextBlock Name="TrackTime" Text="   ·   01:46" Foreground="#C3DAFA" FontSize="12"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Name="PlayerControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Hidden" Opacity="0">
+                                    <Button Name="PlayPause" Content="暂停" Margin="2,0,0,0" Padding="12,0" MinWidth="76"
+                                            Background="#F5F9FF" BorderBrush="#F5F9FF" Foreground="#27476E"/>
+                                    <Button Name="ResetTheme" Content="恢复默认" Margin="10,0,3,0" Padding="10,0" MinWidth="94"
+                                            Background="#204D709F" BorderBrush="#8EBDD4F4" Foreground="White"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+            <Border Name="Progress" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="36,0,36,18"
+                    Background="{DynamicResource PrimaryBg}" CornerRadius="21" Padding="14,10,20,10" IsHitTestVisible="False">
+                <Border.Effect><DropShadowEffect ShadowDepth="6" BlurRadius="22" Opacity="0.22" Color="#0B0D12"/></Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <Grid Width="20" Height="20" Margin="0,0,11,0">
+                        <Ellipse Stroke="#3DFFFFFF" StrokeThickness="2.2"/>
+                        <Path Data="M10,1.1 A8.9,8.9 0 0 1 18.9,10" Stroke="#8ED0FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+                            <Path.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Path.Triggers>
+                        </Path>
+                    </Grid>
+                    <TextBlock Name="BusyText" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" Text="正在处理…" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="560"/>
+                </StackPanel>
+            </Border>
+            </Grid>
+        </DockPanel>
+      </Grid>
+
+      <Grid Name="StartupNotice" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle"
+            AutomationProperties.Name="免费使用提醒">
+        <Grid MaxWidth="526" Margin="14" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+          <Border CornerRadius="16" Background="{DynamicResource Surface}">
+            <Border.Effect>
+              <DropShadowEffect ShadowDepth="10" BlurRadius="40" Opacity="0.20" Color="#0B0D12"/>
+            </Border.Effect>
+          </Border>
+          <Border Background="{DynamicResource Surface}" CornerRadius="16" SnapsToDevicePixels="True">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+            <StackPanel Margin="28,24,28,18">
+              <DockPanel Margin="0,0,0,18">
+                <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="11" Background="{StaticResource BrandTile}" Margin="0,0,13,0">
+                    <Image Source="{StaticResource Crystal}" Height="36" Width="36" Stretch="Uniform"/>
+                </Border>
+                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{DynamicResource AccentSoft}">
+                  <TextBlock Style="{StaticResource ChipText}" Foreground="{DynamicResource AccentInk}" Text="免费使用提醒"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="CrazyLantern" FontSize="18" FontFamily="Bahnschrift, Segoe UI" FontWeight="SemiBold" Foreground="{StaticResource Text1}"/>
+                  <TextBlock Text="R52 安装助手  ·  V7.3.1" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource Text3}"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Text="本软件免费提供，源码见项目仓库。" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="20" Foreground="{StaticResource Text1}"/>
+              <TextBlock TextWrapping="Wrap" Margin="0,8,0,18" FontSize="13.5" LineHeight="22" Foreground="{StaticResource Text2}">
+                <Run Text="若有人向你收取本软件的费用，"/><Run Text="请即刻申请退款。" FontWeight="SemiBold" Foreground="{StaticResource BadInk}"/>
+              </TextBlock>
+              <Border Background="{DynamicResource Inset}" CornerRadius="10" Padding="15,11,15,13">
+                <StackPanel>
+                  <TextBlock Text="项目仓库" FontSize="12" Foreground="{StaticResource Text3}" Margin="0,0,0,4"/>
+                  <TextBlock FontFamily="Segoe UI" FontSize="14.5" FontWeight="SemiBold">
+                    <Hyperlink Name="RepoLink" Foreground="{DynamicResource AccentInk}" ToolTip="在浏览器中打开 GitHub 仓库"/>
+                  </TextBlock>
+                </StackPanel>
+              </Border>
+              <Grid Margin="0,20,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Button Name="CopyRepo" MinHeight="42" VerticalAlignment="Center" Content="复制仓库地址" TabIndex="1"/>
+                <Button Name="NoticeLanguage" Grid.Column="1" Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,6" Content="English" TabIndex="2"/>
+                <Button Name="Acknowledge" Grid.Column="2" MinWidth="150" MinHeight="42" VerticalAlignment="Center"
+                        Content="我知道了，继续" IsDefault="True" Style="{StaticResource Primary}" TabIndex="0"/>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+          </Border>
+        </Grid>
+      </Grid>
+    </Grid>
+</Window>
