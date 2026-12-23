@@ -25,9 +25,9 @@
 
 [安装说明](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/2-该插件如何安装.md) · [自行构建](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/1-如何构建该固件插件.md) · [移除插件](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/3-该插件如何卸载.md)
 
-当前功能包括照片 DGO RAW、照片 LUT 与 Q 速控、OG RAW、4K60 FINE 超采样（59.94P 和 50P）、智能连拍缓存管理、自定义电子快门音、变形镜头监看、双卡资源定位，以及简体中文和英文菜单。功能条件与使用方式见[功能介绍](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md)。
+当前功能包括照片 DGO RAW（双ISO融合）、照片 LUT 与 Q 速控、OG RAW、4K60 FINE 超采样（59.94P 和 50P）、智能连拍缓存管理、自定义电子快门音、变形镜头监看、双卡资源定位，以及简体中文和英文菜单。功能条件与使用方式见[功能介绍](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md)。
 
-CFG2 Slim4 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。照片 DGO 的主要作用是增加高光余量，内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载本版源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/tags/V7.3.1.zip)或使用本页的 Source code 压缩包。
+CFG2 Slim4 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。DGO RAW 通过双ISO融合保留更多高光细节。内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载本版源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/tags/V7.3.1.zip)或使用本页的 Source code 压缩包。
 
 黑电平矫正已合并为一套 64 张暗场清单。使用最常用的一支镜头，中途无需改卡。把 CR3 放在同一目录，一次计算三份校正文件。助手内可保存清单，结果中会标明沿用的参考值。
 
@@ -35,7 +35,7 @@ CFG2 Slim4 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`�
 
 [DGO 详细说明与测量方法](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md#动态范围对比) · [逐档数据 CSV](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/dgo/pdr.csv) · [黑电平矫正拍摄清单](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/4-DGO黑电平矫正.md)
 
-**本次同机测试中，ISO 800 开启 DGO 后净增加 2.02 档，ISO 4000 增加 2.92 档。** ISO 4000–51200 共 12 档，净增益中位数为 2.95 档。ISO 100 是唯一出现负值的一档，关闭 DGO 多保留约 0.21 档动态范围。CFG2 在 ISO 100 仍会执行融合。
+**在本次同机实测的 ISO 4000–51200 范围内，开启 DGO 后动态范围最多提升 3.05 档（ISO 51200）。** 这 12 档 ISO 的提升中位数为 2.95 档。ISO 4000 提升 2.92 档，ISO 800 提升 2.02 档。ISO 100 是唯一出现负值的一档，关闭 DGO 可多保留约 0.21 档动态范围。CFG2 在 ISO 100 仍会执行融合。
 
 ![EOS R5 Mark II 关闭和开启 DGO 的同机动态范围曲线及逐档差值](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/dgo/pdr.png?raw=true)
 
