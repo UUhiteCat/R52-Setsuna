@@ -1,4 +1,4 @@
-![CrazyLantern 大开眼界 旗舰新生｜EOS R5 Mark II 的 4K60 FINE、Open Gate RAW、DGO RAW 双ISO融合与智能连拍](docs/images/crazylantern-overview.png)
+![CrazyLantern 大开眼界 旗舰新生｜EOS R5 Mark II 的 4K60 FINE、Open Gate RAW、DGO 照片RAW 双 ISO 融合与智能连拍](docs/images/crazylantern-overview.png)
 
 # R52 CrazyLantern V7.3.1 · CFG2 Slim4
 
@@ -37,7 +37,7 @@ CFG2 Slim4 的插件根目录只放 `AUTOEXEC.BIN`、`S1_AUTOEXEC.BIN` 两个文
 
 ## 当前功能
 
-- **照片 DGO RAW（双ISO融合）**。一次曝光，以两种 ISO 读出并融合为一张 CR3，保留更多高光细节。支持全幅、1.6× 裁切，以及机械快门和电子前帘的单拍、L 和 H 连拍。内置参考标定，如需[校正黑电平](docs/4-DGO黑电平矫正.md)，用常用镜头按[64 张暗场清单](docs/dgo/DGO-64-Checklist.png)拍完，选择一个目录即可一次计算三份文件。[28 档 ISO 实测与高光、暗部分配图](docs/0-功能介绍.md#动态范围对比)
+- **[DGO 照片RAW（双 ISO 融合）](docs/0-功能介绍.md#照片-dgo)**。一次曝光，以两种 ISO 读出并融合为一张 CR3，保留更多高光细节。支持全幅和 1.6× 裁切。可用机械快门或电子前帘单拍，连拍仅支持 L 和 H，H 档最高约 6 张/秒。内置参考标定，如需[校正黑电平](docs/4-DGO黑电平矫正.md)，用常用镜头按[64 张暗场清单](docs/dgo/DGO-64-Checklist.png)拍完，选择一个目录即可一次计算三份文件。[28 档 ISO 实测与高光、暗部分配图](docs/0-功能介绍.md#动态范围对比)
 - **照片 LUT**。在取景和 JPEG 中应用 CUBE，支持 Q 速控选择、每个 LUT 独立的曝光与色彩参数、卡上导入和删除。Library 最多放 32 个 CUBE，同时可导入 16 个。
 - **OG RAW**。提供 8K RAW 和 4K SRAW 的 3:2 Full、Binned 模式。录制 59.94P 或 50P 时请选择 Binned 或 17:9，8K RAW 还需使用轻量级画质。
 - **4K60 FINE 超采样**。支持 59.94P（NTSC）和 50P（PAL）。在兼容的 4K DCI 或 UHD 模式下选择 FINE 即可。
