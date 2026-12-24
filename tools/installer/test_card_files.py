@@ -15,7 +15,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "release/V7.3.1.json"
-ARCHIVE = ROOT / "dist/FINE-ALO-C2.1-Slim/R52_V7_3_1_FW132.zip"
+ARCHIVE = ROOT / "dist/FINE-Icons-C3-Slim/R52_V7_3_1_FW132.zip"
 
 
 class CardFiles(unittest.TestCase):

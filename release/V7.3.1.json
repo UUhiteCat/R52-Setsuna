@@ -1,12 +1,12 @@
 {
   "version": "V7.3.1",
   "firmware": "1.3.2",
-  "runtime": "V7.3.1-FINE-ALO-C2.1-Slim",
+  "runtime": "V7.3.1-FINE-Icons-C3-Slim",
   "package": "R52_V7_3_1_FW132.zip",
-  "package_sha256": "f625dcd3e6a06a6b94a154312c36479e694d1d15775f3834cc9ee48d937c36fe",
-  "package_bytes": 4319634,
+  "package_sha256": "d339e27313c8cbaaf5ce8c69348b3ca0ce84095598efd4080aff8f56ed51ce55",
+  "package_bytes": 4320731,
   "files": {
-    "AUTOEXEC.BIN": "ea7bf1aec094c98ae3a680262dfd126e18620131e3670abe052b94c9df13d439",
+    "AUTOEXEC.BIN": "34c6911f8b1ffe1fe2aea49f7ab82084b91dedd379d606f3b32fa58e71d6ff27",
     "CFG/DGO_CFG/DGO28.TBL": "173e953202b5f4122885dc1f584ce37273d6879dcd7c99fe8bccadcb1fdd806f",
     "CFG/DGO_CFG/DGOAPS.CFG": "fd7ae9ce7a3dabd1ef32b8f82299d7d09d19a9d55e4e3e1e010e7cedaae5d00e",
     "CFG/DGO_CFG/DGOBLK.CFG": "6590ed0f6f398ded594b71a6d196af559b0a53c6c1f36a5a1eb9270bf46ec10a",
@@ -37,7 +37,7 @@
     "CFG/PHOTO_LUT/PLUTXFER.BIN": "e83ef995ca7eeb3616a83af296e464f2973c32aeceefdb29eeb23b0e83fb3703",
     "CFG/R52SW0.CFG": "0f0f8ad2da09023712ba7f624424c250cfe387bf4ce5e71053523a83d789985a",
     "CFG/R52SW1.CFG": "d3b7c1b611111566f0a4a47bbe16ebf0f2214a226332b66bb00093b9dfeba6fe",
-    "S1_AUTOEXEC.BIN": "5f8d298587dcb379e7f6131c5c3072cb4a356e1cc6a322052e61ba96c8a4b8a9"
+    "S1_AUTOEXEC.BIN": "53f0105171d63837ea0760bf7306f283f5a048cf1dffa8866fa263b837f28955"
   },
   "empty_directories": [
     "CFG/SOUND/"
@@ -50,5 +50,5 @@
     "CFG/DGO_CFG/DGORAW.CFG"
   ],
   "dgo_initially_enabled": false,
-  "hardware_scope": "4K FINE 59.94p and 50p colour input and live switch. C2.1 host tested only."
+  "hardware_scope": "Operator confirmed 4K UHD 59.94p FINE icon retest on Icons C3 Slim. Other combinations have host checks only."
 }

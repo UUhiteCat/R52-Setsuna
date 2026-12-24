@@ -12,7 +12,7 @@ import struct
 import zipfile
 
 
-PACKAGE_SHA256 = "f625dcd3e6a06a6b94a154312c36479e694d1d15775f3834cc9ee48d937c36fe"
+PACKAGE_SHA256 = "d339e27313c8cbaaf5ce8c69348b3ca0ce84095598efd4080aff8f56ed51ce55"
 BOOT = ("S1_AUTOEXEC.BIN", "AUTOEXEC.BIN")
 CURVE = "CFG/PHOTO_LUT/PLUTXFER.BIN"
 CATALOG = "CFG/PHOTO_LUT/PHOTO_LUT.CAT"
@@ -29,14 +29,14 @@ def _sha(data):
 def _package(archive, manifest):
     # Snapshot the small PC archive once. Never extract paths from an untrusted ZIP.
     archive = Path(archive)
-    if archive.stat().st_size != 4319634:
+    if archive.stat().st_size != 4320731:
         raise ValueError("V7.3.1 完整卡包大小不符，请检查安装程序。")
     raw = archive.read_bytes()
     if _sha(raw) != PACKAGE_SHA256:
         raise ValueError("V7.3.1 完整卡包校验失败，请检查安装程序。")
     meta = json.loads(Path(manifest).read_bytes())
     if (meta.get("version") != "V7.3.1" or meta.get("firmware") != "1.3.2"
-            or meta.get("runtime") != "V7.3.1-FINE-ALO-C2.1-Slim" or meta.get("package_sha256") != PACKAGE_SHA256
+            or meta.get("runtime") != "V7.3.1-FINE-Icons-C3-Slim" or meta.get("package_sha256") != PACKAGE_SHA256
             or meta.get("empty_directories") != ["CFG/SOUND/"]
             or meta.get("package_bytes") != len(raw)):
         raise ValueError("安装清单与 V7.3.1 完整卡包不匹配。")

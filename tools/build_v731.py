@@ -78,7 +78,7 @@ def package(module, out, llvm):
     result=json.loads((out/'manifest.json').read_bytes())
     if any(expected[k]!=result[k] for k in ('version','runtime','firmware','files','empty_directories',
                                            'dgo_defaults','dgo_initially_enabled')):
-        raise ValueError('C2.1 Slim card contents differ from the release')
+        raise ValueError('C3 Slim card contents differ from the release')
 
 def path(x):
     return Path(x).expanduser().resolve()

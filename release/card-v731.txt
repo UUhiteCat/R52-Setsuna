@@ -1,4 +1,4 @@
-R52 CrazyLantern V7.3.1 · C2.1 Slim · Canon EOS R5 Mark II，原厂固件 1.3.2
+R52 CrazyLantern V7.3.1 · C3 Slim · Canon EOS R5 Mark II，原厂固件 1.3.2
 
 安装完整卡包
 本包不设置机身 BootDisk，也不设置存储卡启动标记。请参照仓库 docs/2-该插件如何安装.md，在正确的启动环境使用。为已有启动标记的空卡准备文件时，将压缩包内容直接解压至卡根目录。卡根目录只放两份 BIN 和 CFG 目录。CFG 内含 R52SW 配置、PHOTO_LUT、DGO_CFG 和 SOUND。

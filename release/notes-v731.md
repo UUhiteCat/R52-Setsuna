@@ -1,7 +1,8 @@
-# R52 CrazyLantern V7.3.1 · C2.1 Slim
+# R52 CrazyLantern V7.3.1 · C3 Slim
 
-适用于 Canon EOS R5 Mark II，原厂固件 1.3.2。**本页安装助手和完整卡包都已更新到 C2.1 Slim。** 如果已经安装旧版 CFG2 Slim，请先更新再把启动卡放回相机。
+适用于 Canon EOS R5 Mark II，原厂固件 1.3.2。**本页安装助手和完整卡包都已更新到 C3 Slim。** 如果已经安装旧版 CFG2 Slim，请先更新再把启动卡放回相机。
 
+- 修复了 4K 59.94P / 50P FINE 的待机取景和图库回放图标。新录制的短片会保存各自的 FINE 标记，切回普通画质后仍能在图库中区分。旧片保持原样。
 - 在 4K 59.94P / 50P FINE 下，自动亮度优化始终关闭。该处理适用于 DCI 和 UHD，也适用于 Log、H.264 和 H.265。机身菜单中的设置保留，回到普通录制后按原设置处理。
 - 修复在 59.94P FINE 与普通模式间切换后，录制键可能持续无响应的问题。若设置保存超时，当前模式仍生效，重启后可能恢复至上一次成功保存的模式。
 
@@ -32,7 +33,7 @@
 
 当前功能包括照片 DGO RAW（双ISO融合）、照片 LUT 与 Q 速控、OG RAW、4K60 FINE 超采样（59.94P 和 50P）、智能连拍缓存管理、自定义电子快门音、变形镜头监看、双卡资源定位，以及简体中文和英文菜单。功能条件与使用方式见[功能介绍](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md)。
 
-C2.1 Slim 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。DGO RAW 通过双ISO融合保留更多高光细节。内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载当前源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/heads/main.zip)。页面底部自动生成的 Source code 压缩包对应保留的 V7.3.1 历史标签。
+C3 Slim 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。DGO RAW 通过双ISO融合保留更多高光细节。内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载当前源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/heads/main.zip)。页面底部自动生成的 Source code 压缩包对应保留的 V7.3.1 历史标签。
 
 黑电平矫正已合并为一套 64 张暗场清单。使用最常用的一支镜头，中途无需改卡。把 CR3 放在同一目录，一次计算三份校正文件。助手内可保存清单，结果中会标明沿用的参考值。
 

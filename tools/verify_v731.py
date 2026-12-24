@@ -32,14 +32,14 @@ def verify_startup(main, peer):
         raise ValueError('Developer event logging in release image')
     stamp = 0x178030
     image = main[:stamp] + bytes(16) + main[stamp+16:]
-    if main[stamp:stamp+16] != hashlib.sha256(b'V7.3.1-FINE-ALO-C2.1-Slim' + image + peer).digest()[:16]:
-        raise ValueError('Incorrect C2.1 Slim volume stamp')
+    if main[stamp:stamp+16] != hashlib.sha256(b'V7.3.1-FINE-Icons-C3-Slim' + image + peer).digest()[:16]:
+        raise ValueError('Incorrect C3 Slim volume stamp')
 
 
 def verify(path, contents_only=False):
     meta = json.loads((ROOT/'release/V7.3.1.json').read_bytes())
-    if meta['runtime'] != 'V7.3.1-FINE-ALO-C2.1-Slim':
-        raise ValueError('Expected C2.1 Slim release manifest')
+    if meta['runtime'] != 'V7.3.1-FINE-Icons-C3-Slim':
+        raise ValueError('Expected C3 Slim release manifest')
     files, dirs = meta['files'], meta['empty_directories']
     with zipfile.ZipFile(path) as z:
         names = sorted(z.namelist())

@@ -36,7 +36,7 @@ def package(parent,origin,output,llvm,dev=False):
     rec={**old,'files':files,'runtime':VERSION,'package_bytes':archive.stat().st_size,
          'dgo_defaults':sorted(old['dgo_defaults']),
          'package_sha256':sha(archive.read_bytes()),
-         'hardware_scope':'4K FINE 59.94p and 50p colour input and live switch. C2.1 host tested only.'}
+         'hardware_scope':'Operator confirmed 4K UHD 59.94p FINE icon retest on Icons C3 Slim. Other combinations have host checks only.'}
     save(output/'manifest.json',rec)
     (output/'SHA256SUMS.txt').write_text(rec['package_sha256']+'  '+ARCHIVE+'\n',encoding='ascii',newline='\n')
     for n,b in items.items():

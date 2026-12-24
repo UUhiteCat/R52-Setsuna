@@ -655,7 +655,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Heading}" Text="插件文件"/>
                                         <Border Background="#F1F2F4" CornerRadius="5" Padding="6,1,6,2" Margin="9,1,0,0" VerticalAlignment="Center">
-                                            <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text2}" Text="V7.3.1 · C2.1 Slim"/>
+                                            <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text2}" Text="V7.3.1 · C3 Slim"/>
                                         </Border>
                                     </StackPanel>
                                 </DockPanel>
@@ -729,7 +729,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Style="{StaticResource Subtle}" Text="内置卡包"/>
-                                        <TextBlock Style="{StaticResource Value}" Text="V7.3.1 · C2.1 Slim"/>
+                                        <TextBlock Style="{StaticResource Value}" Text="V7.3.1 · C3 Slim"/>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1094,7 +1094,7 @@
                                         <Image Source="{StaticResource Crystal}" Width="35" Height="35"/>
                                     </Border>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="R52-Setsuna   ·   V7.3.1 C2.1 Slim" Style="{StaticResource Value}" Margin="0" FontSize="16"/>
+                                        <TextBlock Text="R52-Setsuna   ·   V7.3.1 C3 Slim" Style="{StaticResource Value}" Margin="0" FontSize="16"/>
                                         <TextBlock Name="DeveloperRepoUrl" Style="{StaticResource Subtle}" FontSize="13"
                                                    Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
