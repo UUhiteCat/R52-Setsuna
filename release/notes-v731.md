@@ -38,6 +38,8 @@ C2.1 Slim 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`�
 
 ## DGO RAW 动态范围实测
 
+**解码兼容性**　DGO RAW 已兼容 Adobe Lightroom。使用其他软件解码时可能遇到兼容性问题，我们将在后续版本中修复。
+
 [DGO 详细说明与测量方法](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md#动态范围对比) · [逐档数据 CSV](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/dgo/pdr.csv) · [黑电平矫正拍摄清单](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/4-DGO黑电平矫正.md)
 
 **在本次同机实测的 ISO 4000–51200 范围内，开启 DGO 后动态范围最多提升 3.05 档（ISO 51200）。** 这 12 档 ISO 的提升中位数为 2.95 档。ISO 4000 提升 2.92 档，ISO 800 提升 2.02 档。ISO 100 是唯一出现负值的一档，关闭 DGO 可多保留约 0.21 档动态范围。CFG2 在 ISO 100 仍会执行融合。
