@@ -80,7 +80,7 @@ def prepare_calibration(archive, licenses):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--package', type=Path, required=True, help="CFG2 Slim4 complete release ZIP")
+    p.add_argument('--package', type=Path, required=True, help="C2.1 Slim complete release ZIP")
     p.add_argument('--out', type=Path, required=True, help="PC output directory")
     args = p.parse_args()
     if os.name != 'nt' or sys.version_info[:2] != (3, 12) or struct.calcsize('P') != 8:

@@ -1,6 +1,6 @@
 ![CrazyLantern 大开眼界 旗舰新生｜EOS R5 Mark II 的 4K60 FINE、Open Gate RAW、DGO 照片RAW 双 ISO 融合与智能连拍](docs/images/crazylantern-overview.png)
 
-# R52 CrazyLantern V7.3.1 · CFG2 Slim4
+# R52 CrazyLantern V7.3.1 · C2.1 Slim
 
 CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark II，佳能固件 1.3.2**。插件从存储卡启动，相机保留原厂固件。
 
@@ -33,7 +33,7 @@ CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark I
 
 已安装 CFG1 或 CFG2 的卡只需替换两份启动 BIN，保留整个 `CFG/`、卡标记和机身 BOOT。
 
-CFG2 Slim4 的插件根目录只放 `AUTOEXEC.BIN`、`S1_AUTOEXEC.BIN` 两个文件和 `CFG/` 文件夹。配置在 `CFG/R52SW0.CFG` 和 `CFG/R52SW1.CFG`，照片 LUT、DGO 标定和快门音分别在 `CFG/PHOTO_LUT/`、`CFG/DGO_CFG/`、`CFG/SOUND/`。双卡时整套放在启动卡上。[目录全图和迁移方法](docs/2-该插件如何安装.md#一放入-bin-和配套-cfg)
+C2.1 Slim 的插件根目录只放 `AUTOEXEC.BIN`、`S1_AUTOEXEC.BIN` 两个文件和 `CFG/` 文件夹。配置在 `CFG/R52SW0.CFG` 和 `CFG/R52SW1.CFG`，照片 LUT、DGO 标定和快门音分别在 `CFG/PHOTO_LUT/`、`CFG/DGO_CFG/`、`CFG/SOUND/`。双卡时整套放在启动卡上。[目录全图和迁移方法](docs/2-该插件如何安装.md#一放入-bin-和配套-cfg)
 
 ## 当前功能
 

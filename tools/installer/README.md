@@ -18,11 +18,11 @@
 
 ## 打包
 
-在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.3.1 CFG2 Slim4 的完整卡包放在电脑上。下列测试和打包均使用 `dist/CFG2-Slim4/R52_V7_3_1_FW132.zip`。
+在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.3.1 C2.1 Slim 的完整卡包放在电脑上。下列测试和打包均使用 `dist/FINE-ALO-C2.1-Slim/R52_V7_3_1_FW132.zip`。
 
 ```powershell
 python -m pip install -r tools/dgo/requirements.txt
-python -B -X utf8 tools/installer/build_windows.py --package dist/CFG2-Slim4/R52_V7_3_1_FW132.zip --out dist/Windows-R52
+python -B -X utf8 tools/installer/build_windows.py --package dist/FINE-ALO-C2.1-Slim/R52_V7_3_1_FW132.zip --out dist/Windows-R52
 ```
 
 打包器核对卡包摘要、内容和目录清单，打入已发布的完整卡包、K494、BootDisk 与卡标记工具、Python 运行环境。运行时解压到独立临时目录，退出时清理。界面使用的音频和图像由编译器直接嵌入助手，不会写入存储卡。

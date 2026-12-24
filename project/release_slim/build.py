@@ -8,7 +8,8 @@ ROOT=HERE.parents[1]
 PHOTO=ROOT/'project/v72_dgo_rc2_15'
 PB=ROOT/'project/playback_v4_0_10'
 PARENT='V7.3.1-CFG2'
-VERSION=PARENT+'-Slim4'
+BASE_SLIM=PARENT+'-Slim4'
+VERSION='V7.3.1-FINE-ALO-C2.1-Slim'
 FILES=('AUTOEXEC.BIN','S1_AUTOEXEC.BIN')
 INPUT=('8dab53af75f97865f965fe8313ee4690cf3f417a658210494ed1c2e6b637402f',
        'b30884921cf538874ff7a2ba2d3308d4f43f1547ad56537c7fcc0af04540ecae')
@@ -368,7 +369,11 @@ def link(main,peer,llvm,work):
         require(main[pos:pos+8]==fine.checksum_words(old),'invalid parent HQ checks')
         img[pos:pos+8]=fine.checksum_words(new)
     img[STAMP:STAMP+16]=bytes(16)
-    img[STAMP:STAMP+16]=hashlib.sha256(VERSION.encode()+img+s1).digest()[:16]
+    img[STAMP:STAMP+16]=hashlib.sha256(BASE_SLIM.encode()+img+s1).digest()[:16]
+    require(sha(img)=='f821f697802bf6e9175b81394ef84505d47487d47145cc8804e021fd6206f97a','Slim4 parent')
+    update=module(ROOT/'project/v731_fine_alo_c21/fine_link.py')
+    img,edits,_=update.link(bytes(img),bytes(s1),llvm,fine,BASE_SLIM,VERSION)
+    l.changes.extend(edits)
     require(b'PL10 ' not in img,'log survived')
     info=dict(runtime=VERSION,parent=PARENT,fw='1.3.2',inputs=dict(zip(FILES,INPUT)),
         files=dict(zip(FILES,map(sha,(img,s1)))),changes=l.changes,entries=l.symbols,

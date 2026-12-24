@@ -1,9 +1,10 @@
-R52 CrazyLantern V7.3.1 · CFG2 Slim4 · Canon EOS R5 Mark II，原厂固件 1.3.2
+R52 CrazyLantern V7.3.1 · C2.1 Slim · Canon EOS R5 Mark II，原厂固件 1.3.2
 
 安装完整卡包
 本包不设置机身 BootDisk，也不设置存储卡启动标记。请参照仓库 docs/2-该插件如何安装.md，在正确的启动环境使用。为已有启动标记的空卡准备文件时，将压缩包内容直接解压至卡根目录。卡根目录只放两份 BIN 和 CFG 目录。CFG 内含 R52SW 配置、PHOTO_LUT、DGO_CFG 和 SOUND。
 
 使用提示
+在 4K 59.94P / 50P FINE 下，自动亮度优化始终关闭。
 简体中文机身显示中文插件菜单，其余语言使用英文。RAW 短片规格与确认按钮统一用英文。
 照片 LUT 可在菜单导入，最多使用 16 个槽位。Q 速控可添加 LUT。全电子快门音可在 CFG/SOUND 下放置一个不超过两秒的整数 PCM WAV，推荐 24 kHz、16 位单声道。下次开机读取，移走文件后重启恢复原声。
 DGO 默认关闭。卡包在 CFG/DGO_CFG/ 内附带融合表 DGO28.TBL 和参考校正。机械快门和电子前帘支持单拍、L 和 H，H+ 与全电子快门按普通模式拍摄。

@@ -14,6 +14,9 @@ def verify_startup(main, peer):
     s1 = runpy.run_path(str(ROOT/'project/release_slim/s1_checks.py'))
     s1['verify'](peer)
     fine = runpy.run_path(str(ROOT/'project/v69_live_fine/build.py'))
+    page = fine['page_hash'](main[0x2c000:0x2d000])
+    if main[0xab828:0xab830] != page*2:
+        raise ValueError('Outdated FINE colour page identity')
     checks = fine['sampler_checksums'](main)
     for pos, value in zip((0xb20d0, 0xb20e0), checks):
         if main[pos:pos+8] != fine['checksum_words'](value):
@@ -29,14 +32,14 @@ def verify_startup(main, peer):
         raise ValueError('Developer event logging in release image')
     stamp = 0x178030
     image = main[:stamp] + bytes(16) + main[stamp+16:]
-    if main[stamp:stamp+16] != hashlib.sha256(b'V7.3.1-CFG2-Slim4' + image + peer).digest()[:16]:
-        raise ValueError('Incorrect CFG2 Slim4 volume stamp')
+    if main[stamp:stamp+16] != hashlib.sha256(b'V7.3.1-FINE-ALO-C2.1-Slim' + image + peer).digest()[:16]:
+        raise ValueError('Incorrect C2.1 Slim volume stamp')
 
 
 def verify(path, contents_only=False):
     meta = json.loads((ROOT/'release/V7.3.1.json').read_bytes())
-    if meta['runtime'] != 'V7.3.1-CFG2-Slim4':
-        raise ValueError('Expected CFG2 Slim4 release manifest')
+    if meta['runtime'] != 'V7.3.1-FINE-ALO-C2.1-Slim':
+        raise ValueError('Expected C2.1 Slim release manifest')
     files, dirs = meta['files'], meta['empty_directories']
     with zipfile.ZipFile(path) as z:
         names = sorted(z.namelist())

@@ -1,6 +1,11 @@
-# R52 CrazyLantern V7.3.1 · CFG2 Slim4
+# R52 CrazyLantern V7.3.1 · C2.1 Slim
 
-适用于 Canon EOS R5 Mark II，原厂固件 1.3.2。**本页安装助手和完整卡包都已更新到 CFG2 Slim4。** 如果已经安装旧版 CFG2 Slim，请先更新再把启动卡放回相机。
+适用于 Canon EOS R5 Mark II，原厂固件 1.3.2。**本页安装助手和完整卡包都已更新到 C2.1 Slim。** 如果已经安装旧版 CFG2 Slim，请先更新再把启动卡放回相机。
+
+- 在 4K 59.94P / 50P FINE 下，自动亮度优化始终关闭。该处理适用于 DCI 和 UHD，也适用于 Log、H.264 和 H.265。机身菜单中的设置保留，回到普通录制后按原设置处理。
+- 修复在 59.94P FINE 与普通模式间切换后，录制键可能持续无响应的问题。若设置保存超时，当前模式仍生效，重启后可能恢复至上一次成功保存的模式。
+
+### 此前更新
 
 - Windows 安装助手新增「更多 → 达芬奇 CRM 修复」，可检测本机 Canon CRM 解码组件、扩大缓冲区并还原原版。仅支持已核对的 `CrmSdk.dll 2.10.0.22`。修改会使原数字签名失效，可能增加内存和显存占用。8K 59.94P 尚未验证。[操作说明](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/5-达芬奇CRM修复.md) · [独立脚本](https://github.com/UUhiteCat/R52-Setsuna/blob/main/tools/resolve_crm.py)
 - 修复旧版精简包可能导致开机黑屏的问题，按最终的 S1 组件重新生成并核对启动校验值。
@@ -27,7 +32,7 @@
 
 当前功能包括照片 DGO RAW（双ISO融合）、照片 LUT 与 Q 速控、OG RAW、4K60 FINE 超采样（59.94P 和 50P）、智能连拍缓存管理、自定义电子快门音、变形镜头监看、双卡资源定位，以及简体中文和英文菜单。功能条件与使用方式见[功能介绍](https://github.com/UUhiteCat/R52-Setsuna/blob/main/docs/0-功能介绍.md)。
 
-CFG2 Slim4 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。DGO RAW 通过双ISO融合保留更多高光细节。内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载本版源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/tags/V7.3.1.zip)或使用本页的 Source code 压缩包。
+C2.1 Slim 沿用 `CFG/` 目录。根目录仅放配对的两份 BIN 和 `CFG/`。DGO RAW 通过双ISO融合保留更多高光细节。内置参考文件位于 `CFG/DGO_CFG/`，开关默认关闭。已有卡请按新版助手列出的迁移清单操作。[下载当前源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/heads/main.zip)。页面底部自动生成的 Source code 压缩包对应保留的 V7.3.1 历史标签。
 
 黑电平矫正已合并为一套 64 张暗场清单。使用最常用的一支镜头，中途无需改卡。把 CR3 放在同一目录，一次计算三份校正文件。助手内可保存清单，结果中会标明沿用的参考值。
 

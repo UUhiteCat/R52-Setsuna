@@ -131,7 +131,7 @@ class CardIsolation(unittest.TestCase):
         self.reader.mark.return_value = {"drive": "X", "state": "marked"}
         self.reader.clear.return_value = self.reader.inspect.return_value
         self.reader.file_root.side_effect = lambda _: nullcontext(self.root)
-        self.enterContext(patch.object(engine, "PKG", engine.ROOT / "dist/CFG2-Slim4/R52_V7_3_1_FW132.zip"))
+        self.enterContext(patch.object(engine, "PKG", engine.ROOT / "dist/FINE-ALO-C2.1-Slim/R52_V7_3_1_FW132.zip"))
         self.enterContext(patch.object(engine, "CAMERA", self.root / "missing-camera-tools"))
         self.enterContext(patch.dict(sys.modules, {
             name: None for name in ("bootdisk", "device_version", "wpd_factory", "wpd_probe",
