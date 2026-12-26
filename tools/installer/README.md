@@ -8,9 +8,13 @@
 
 「存储卡」可独立完成读卡器检查、卡包安装与移除、卡标记设置及清除。提升权限和操作卡片时都无需相机。连接相机、读取版本、查询及更改启动设置都在「机身 BOOT」页完成。
 
-在「更多」中选择「关于软件」，可切换简体中文和英文、查看 Python 运行库许可、访问项目仓库和三位开发者的 GitHub 主页。语言偏好仅保存在电脑的 `%LOCALAPPDATA%\CrazyLantern\R52\language.txt`，与机身菜单语言相互独立。
+在「更多」中选择「关于软件」，可切换简体中文和英文、查看 Python 运行库许可、访问项目仓库和三位开发者的 GitHub 主页。语言偏好仅保存在电脑的 `%LOCALAPPDATA%\CrazyLantern\R52\language.txt`，与机身菜单语言相互独立。相机插件菜单和 Q 速控跟随机身语言显示简体中文、繁体中文或英文。其他语言使用英文，RAW 短片规格保留英文。
 
 助手会把主题开关和音乐暂停状态保存在同一目录的 `theme.txt`。正常重开或以管理员身份重启都会延续主题。自动恢复时仍需确认免费提醒，随后才开始播放音乐。上次已暂停则保持暂停。点击「恢复默认」可关闭主题并记住这一选择。
+
+## DGO RAW 显影
+
+在支持的拍摄条件下，DGO 普通无损 RAW 会在 CR3 内写入基于 Camera Standard 的 Adobe 显影信息和佳能 DPP 配方，减少打开原片时的亮度回落。曝光或亮度滑块仍从 0 开始。
 
 ## DGO 黑电平矫正
 
@@ -18,11 +22,11 @@
 
 ## 打包
 
-在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.3.1 C3 Slim 的完整卡包放在电脑上。下列测试和打包均使用 `dist/FINE-Icons-C3-Slim/R52_V7_3_1_FW132.zip`。
+在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.4.0 的完整卡包放在电脑上。下列测试和打包均使用 `dist/V7.4.0/R52_V7_4_0_FW132.zip`。
 
 ```powershell
 python -m pip install -r tools/dgo/requirements.txt
-python -B -X utf8 tools/installer/build_windows.py --package dist/FINE-Icons-C3-Slim/R52_V7_3_1_FW132.zip --out dist/Windows-R52
+python -B -X utf8 tools/installer/build_windows.py --package dist/V7.4.0/R52_V7_4_0_FW132.zip --out dist/Windows-R52
 ```
 
 打包器核对卡包摘要、内容和目录清单，打入已发布的完整卡包、K494、BootDisk 与卡标记工具、Python 运行环境。运行时解压到独立临时目录，退出时清理。界面使用的音频和图像由编译器直接嵌入助手，不会写入存储卡。
@@ -38,13 +42,16 @@ python -B -X utf8 tools/installer/build_windows.py --package dist/FINE-Icons-C3-
 ```powershell
 python -B -X utf8 -m unittest discover -s tools/installer -p "test_*.py" -v
 python -B tools/installer/check_layout.py
+& ./tools/installer/verify_windows.ps1
 python -B -X utf8 tools/check_offline.py
-$exe = (Resolve-Path -LiteralPath 'dist/Windows-R52/CrazyLantern-R52-V7.3.1-Win64.exe').Path
+$exe = (Resolve-Path -LiteralPath 'dist/Windows-R52/CrazyLantern-R52-V7.4.0-Win64.exe').Path
 $report = Join-Path (Get-Location).Path 'local/installer-preview'
 Start-Process -FilePath $exe -ArgumentList @('--offline-check', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 ```
 
-自检会渲染免费提醒、存储卡、机身 BOOT、操作记录、使用说明和关于软件等界面，加载内置工具和 32 个卡包文件，并在临时目录验证安装与移除。测试覆盖未连接相机及固件不匹配时独立管理卡片，以及相机操作仍须验证版本和身份。预览中的设备和版本均为模拟数据。
+`verify_windows.ps1` 读取本地编译的 EXE，核对 Windows 文件版本、内置清单和卡包的 SHA-256，并比对实际打包的中英文界面资源、安装与文件管理脚本。
+
+安装助手的离线自检会渲染免费提醒、存储卡、机身 BOOT、操作记录、使用说明和关于软件等界面，加载内置工具和 32 个卡包文件，并在临时目录验证安装与移除。测试覆盖未连接相机及固件不匹配时独立管理卡片，以及相机操作仍须验证版本和身份。预览中的设备和版本均为模拟数据。
 
 程序图标 `lantern.ico` 由 `Main.xaml` 中的冰晶图形 `Crystal` 生成。修改图形后运行 `python -B tools/installer/make_icon.py` 重新生成，再打包。
 

@@ -46,6 +46,46 @@ class AssistantTextTests(unittest.TestCase):
             self.assertEqual(source.startswith("\n"), translated.startswith("\n"), source)
             self.assertEqual(source.endswith("\n"), translated.endswith("\n"), source)
 
+    def test_camera_menu_languages_and_video_changes(self):
+        features = self.layout.find(".//*[@Name='Features']")
+        labels = [node.get("Text") for node in features.iter() if node.get("Text")]
+        menu = labels[labels.index("三语菜单") + 1]
+        for name in ("简体中文", "繁体中文", "英文", "Q 速控"):
+            self.assertIn(name, menu)
+        for name in ("Simplified Chinese", "Traditional Chinese", "English"):
+            self.assertIn(name, self.en[menu])
+        fixes = labels[labels.index("本版修复") + 1]
+        self.assertIn("OG Binned", fixes)
+        self.assertIn("取景器", fixes)
+        self.assertIn("viewfinder", self.en[fixes])
+        choices = self.layout.find(".//*[@Name='LanguageChoice']")
+        self.assertEqual([x.get("Content") for x in choices], ["简体中文", "English"])
+
+    def test_dgo_raw_processing(self):
+        features = self.layout.find(".//*[@Name='Features']")
+        labels = [node.get("Text") for node in features.iter() if node.get("Text")]
+        description = labels[labels.index("DGO RAW 显影") + 1]
+        self.assertIn("普通无损 RAW", description)
+        self.assertIn("standard lossless RAW", self.en[description])
+        for text in (description, self.en[description]):
+            for phrase in ("CR3", "Adobe", "Camera Standard", "DPP", "0"):
+                self.assertIn(phrase, text)
+        self.assertIn(description, (HERE / "使用说明.txt").read_text("utf8"))
+
+    def test_release_identity(self):
+        manifest = json.loads((ROOT / "release/V7.4.0.json").read_bytes())
+        version = manifest["version"]
+        self.assertEqual(manifest["runtime"], version + "-Slim")
+        self.assertEqual(version, "V7.4.0")
+        identity = ET.parse(HERE / "app.manifest").find(".//{*}assemblyIdentity")
+        self.assertEqual(identity.get("version"), version[1:] + ".0")
+        for key in ("AssemblyVersion", "AssemblyFileVersion"):
+            self.assertIn(key + '("' + version[1:] + '.0")', (HERE / "Host.cs").read_text("utf8"))
+        for name in ("App.cs", "Main.xaml", "English.json", "使用说明.txt"):
+            text = (HERE / name).read_text("utf8")
+            self.assertIn(version, text)
+            self.assertNotRegex(text, r"V7[.]3[.]\d")
+
     def test_camera_software_reminder(self):
         page = self.layout.find(".//*[@Name='Cam']")
         reminder = page.find(".//*[@Name='CameraSoftwareReminder']")

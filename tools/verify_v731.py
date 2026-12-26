@@ -9,7 +9,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify_startup(main, peer):
+def verify_startup(main, peer, runtime='V7.3.1-FINE-Icons-C3-Slim'):
     """Check the final linked image, including the stage before plugin startup."""
     s1 = runpy.run_path(str(ROOT/'project/release_slim/s1_checks.py'))
     s1['verify'](peer)
@@ -32,8 +32,8 @@ def verify_startup(main, peer):
         raise ValueError('Developer event logging in release image')
     stamp = 0x178030
     image = main[:stamp] + bytes(16) + main[stamp+16:]
-    if main[stamp:stamp+16] != hashlib.sha256(b'V7.3.1-FINE-Icons-C3-Slim' + image + peer).digest()[:16]:
-        raise ValueError('Incorrect C3 Slim volume stamp')
+    if main[stamp:stamp+16] != hashlib.sha256(runtime.encode('ascii') + image + peer).digest()[:16]:
+        raise ValueError('Incorrect Slim volume stamp')
 
 
 def verify(path, contents_only=False):

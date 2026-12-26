@@ -13,8 +13,8 @@ using Data = System.Collections.Generic.Dictionary<string,object>;
 
 [assembly: AssemblyTitle("CrazyLantern 安装助手")]
 [assembly: AssemblyProduct("R52 CrazyLantern")]
-[assembly: AssemblyVersion("7.3.1.0")]
-[assembly: AssemblyFileVersion("7.3.1.0")]
+[assembly: AssemblyVersion("7.4.0.0")]
+[assembly: AssemblyFileVersion("7.4.0.0")]
 
 internal sealed class Host : IDisposable
 {

@@ -12,7 +12,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "CrazyLantern-R52-V7.3.1-Win64.exe"
+NAME = "CrazyLantern-R52-V7.4.0-Win64.exe"
 BACKEND = (
     "tools/resolve_crm.py",
     "tools/installer/engine.py", "tools/installer/device_version.py",
@@ -20,7 +20,7 @@ BACKEND = (
     "tools/card_boot.py", "tools/windows_volume.py", "tools/camera/bootdisk.py",
     "tools/camera/usb/K494.original.bin", "tools/camera/usb/r5m2_module_check.py",
     "tools/camera/usb/r5m2_service_check.py", "tools/camera/usb/wpd_probe.py",
-    "tools/camera/usb/wpd_factory.py", "release/V7.3.1.json",
+    "tools/camera/usb/wpd_factory.py", "release/V7.4.0.json",
 )
 
 
@@ -80,14 +80,14 @@ def prepare_calibration(archive, licenses):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--package', type=Path, required=True, help="C3 Slim complete release ZIP")
+    p.add_argument('--package', type=Path, required=True, help="V7.4.0 complete release ZIP")
     p.add_argument('--out', type=Path, required=True, help="PC output directory")
     args = p.parse_args()
     if os.name != 'nt' or sys.version_info[:2] != (3, 12) or struct.calcsize('P') != 8:
         raise SystemExit("Run with an x64 Windows Python 3.12 installation")
     from card_files import verify_package
     from make_chime import selection_chime
-    verify_package(args.package, ROOT/'release/V7.3.1.json')
+    verify_package(args.package, ROOT/'release/V7.4.0.json')
     args.out.mkdir(parents=True, exist_ok=True)
     exe = args.out.resolve() / NAME
     net = Path(os.environ["SystemRoot"])/'Microsoft.NET/Framework64/v4.0.30319'
@@ -105,7 +105,7 @@ def main():
             prepare_runtime(z, runtime)
             for filename in BACKEND:
                 z.write(ROOT/filename, filename)
-            z.write(args.package, 'release/R52_V7_3_1_FW132.zip')
+            z.write(args.package, 'release/R52_V7_4_0_FW132.zip')
         command = [str(net/'csc.exe'),'/nologo','/target:winexe','/platform:x64','/optimize+',
                    '/codepage:65001','/utf8output','/out:'+str(exe),
                    '/win32manifest:app.manifest','/win32icon:lantern.ico',

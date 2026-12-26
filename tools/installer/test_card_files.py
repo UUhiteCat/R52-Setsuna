@@ -14,8 +14,8 @@ else:
     import card_files as cf
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "release/V7.3.1.json"
-ARCHIVE = ROOT / "dist/FINE-Icons-C3-Slim/R52_V7_3_1_FW132.zip"
+MANIFEST = ROOT / "release/V7.4.0.json"
+ARCHIVE = ROOT / "dist/V7.4.0/R52_V7_4_0_FW132.zip"
 
 
 class CardFiles(unittest.TestCase):
@@ -173,12 +173,20 @@ class CardFiles(unittest.TestCase):
     def test_stale_runtime_is_rejected(self):
         stale = self.tmp / 'old.json'
         manifest = json.loads(MANIFEST.read_bytes())
-        for runtime in ('V7.3.1-CFG1','V7.3.1-CFG2'):
+        for runtime in ('V7.3.1-CFG1', 'V7.3.1-CFG2', 'V7.3.1-FINE-Icons-C3-Slim', 'V7.4.0-Dev'):
             manifest['runtime'] = runtime
             stale.write_text(json.dumps(manifest))
             with self.subTest(runtime=runtime), self.assertRaises(ValueError):
                 cf.plan(self.card, ARCHIVE, stale, "install")
         self.assertFalse(any(self.card.iterdir()))
+
+    def test_unexpected_package_name_is_rejected(self):
+        bad = self.tmp / "manifest.json"
+        manifest = json.loads(MANIFEST.read_bytes())
+        manifest["package"] = "other.zip"
+        bad.write_text(json.dumps(manifest), encoding="utf8")
+        with self.assertRaises(ValueError):
+            cf.verify_package(ARCHIVE, bad)
 
     def test_modified_or_stale_preview(self):
         self.install()

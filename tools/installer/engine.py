@@ -21,8 +21,8 @@ import card
 import card_files
 
 K494_HASH = "3c1d90bbfeddbfc83aa46957d2f0a36fa4373df2b740121d79c0dd86dd70c565"
-PKG = ROOT / "release/R52_V7_3_1_FW132.zip"
-MANIFEST = ROOT / "release/V7.3.1.json"
+PKG = ROOT / "release/R52_V7_4_0_FW132.zip"
+MANIFEST = ROOT / "release/V7.4.0.json"
 DATA = Path(os.environ["LOCALAPPDATA"]) / "CrazyLantern/R52"
 BACKUPS = DATA / "CardBackups"
 

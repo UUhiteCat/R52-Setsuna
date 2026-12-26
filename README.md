@@ -1,8 +1,15 @@
 ![CrazyLantern 大开眼界 旗舰新生｜EOS R5 Mark II 的 4K60 FINE、Open Gate RAW、DGO 照片RAW 双 ISO 融合与智能连拍](docs/images/crazylantern-overview.png)
 
-# R52 CrazyLantern V7.3.1 · C3 Slim
+# R52 CrazyLantern V7.4.0
 
 CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark II，佳能固件 1.3.2**。插件从存储卡启动，相机保留原厂固件。
+
+## V7.4.0 更新
+
+- **机身菜单新增繁體中文**。插件菜单和 Q 速控会跟随机身语言自动切换。
+- **改善 DGO RAW 显影亮度**。支持的 CR3 会内嵌 Adobe 显影信息和佳能 DPP 配方，减少从预览切到编辑时的亮度变化。
+- **修复录制中切屏黑屏**。修复低分辨率待机配合部分 Canon Log 设置时，UHD 59.94P FINE 录制中切换到取景器可能导致双屏黑到停录的问题。
+- **修复 OG 启动和取景画幅**。解决开启对焦呼吸校正时，部分镜头切到 8K OG Binned 后重启黑屏的问题。RAW 预设为 OG Full 或 Binned 时，从普通 4K 切到 FINE 后，取景器按当前短片画幅显示。
 
 ## 两种安装方式
 
@@ -11,17 +18,17 @@ CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark I
 ### 1. 下载源码，自己构建卡包
 
 1. [下载源码](https://github.com/UUhiteCat/R52-Setsuna/archive/refs/heads/main.zip)并解压，按[构建说明](docs/1-如何构建该固件插件.md)准备工具，指定 FIR 所在的文件夹。
-2. 新卡将 `R52_V7_3_1_FW132.zip` 解压到根目录。已有配置的卡按下方迁移说明处理。按[脚本安装步骤](docs/2-该插件如何安装.md#用脚本安装)，用 `card_boot.py` 设置卡启动标记，然后安全弹出卡。
+2. 新卡将 `R52_V7_4_0_FW132.zip` 解压到根目录。已有配置的卡按下方迁移说明处理。按[脚本安装步骤](docs/2-该插件如何安装.md#用脚本安装)，用 `card_boot.py` 设置卡启动标记，然后安全弹出卡。
 3. 让相机无卡开机，通过 USB 连接电脑。用 `probe.py` 查询机身启动设置，按需用 `bootdisk.py` 开启 **BOOT**。
 
 ### 2. 从 Release 下载安装助手和现成卡包
 
-在 [V7.3.1 发布页](https://github.com/UUhiteCat/R52-Setsuna/releases/tag/V7.3.1) 可以直接下载以下文件。
+在 [V7.4.0 发布页](https://github.com/UUhiteCat/R52-Setsuna/releases/tag/V7.4.0) 可以直接下载以下文件。
 
 | 下载 | 用途 |
 |---|---|
-| [Windows 安装助手](https://github.com/UUhiteCat/R52-Setsuna/releases/download/V7.3.1/CrazyLantern-R52-V7.3.1-Win64.exe) | 适用于 Windows 10 / 11 64 位，已内置完整卡包。只用助手安装时，下载这一个文件即可。 |
-| [V7.3.1 完整卡包](https://github.com/UUhiteCat/R52-Setsuna/releases/download/V7.3.1/R52_V7_3_1_FW132.zip) | 供手动写卡使用，解压后把里面的文件和文件夹放到卡根目录。 |
+| [Windows 安装助手](https://github.com/UUhiteCat/R52-Setsuna/releases/download/V7.4.0/CrazyLantern-R52-V7.4.0-Win64.exe) | 适用于 Windows 10 / 11 64 位，已内置完整卡包。只用助手安装时，下载这一个文件即可。 |
+| [V7.4.0 完整卡包](https://github.com/UUhiteCat/R52-Setsuna/releases/download/V7.4.0/R52_V7_4_0_FW132.zip) | 供手动写卡使用，解压后把里面的文件和文件夹放到卡根目录。 |
 
 1. 将卡插入读卡器，打开助手，点击「我知道了，继续」进入「存储卡」。按提示以管理员身份继续。
 2. 刷新列表，选择并检查目标卡。依次点击「写入完整卡包」和「设置卡标记」，然后安全弹出卡。机身已开启 BOOT 时，制卡到这里就完成了。
@@ -31,12 +38,13 @@ CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark I
 
 ## 启动卡目录
 
-已安装 CFG1 或 CFG2 的卡只需替换两份启动 BIN，保留整个 `CFG/`、卡标记和机身 BOOT。
+已有 V7.3.1、CFG1 或 CFG2 启动卡时，只需替换卡根目录的两份 BIN，保留整个 `CFG/`、卡标记和机身 BOOT。
 
-C3 Slim 的插件根目录只放 `AUTOEXEC.BIN`、`S1_AUTOEXEC.BIN` 两个文件和 `CFG/` 文件夹。配置在 `CFG/R52SW0.CFG` 和 `CFG/R52SW1.CFG`，照片 LUT、DGO 标定和快门音分别在 `CFG/PHOTO_LUT/`、`CFG/DGO_CFG/`、`CFG/SOUND/`。双卡时整套放在启动卡上。[目录全图和迁移方法](docs/2-该插件如何安装.md#一放入-bin-和配套-cfg)
+插件在卡根目录只占用 `AUTOEXEC.BIN`、`S1_AUTOEXEC.BIN` 和 `CFG/` 文件夹。配置在 `CFG/R52SW0.CFG` 和 `CFG/R52SW1.CFG`，照片 LUT、DGO 标定和快门音分别在 `CFG/PHOTO_LUT/`、`CFG/DGO_CFG/`、`CFG/SOUND/`。双卡时整套放在启动卡上。[目录全图和迁移方法](docs/2-该插件如何安装.md#一放入-bin-和配套-cfg)
 
 ## 当前功能
 
+- **机身菜单语言**。支持简体中文、繁體中文和英文，其他机身语言使用英文。RAW 短片规格和确认项保留英文。
 - **[DGO 照片RAW（双 ISO 融合）](docs/0-功能介绍.md#照片-dgo)**。一次曝光，以两种 ISO 读出并融合为一张 CR3，保留更多高光细节。支持全幅和 1.6× 裁切。可用机械快门或电子前帘单拍，连拍仅支持 L 和 H，H 档最高约 6 张/秒。内置参考标定，如需[校正黑电平](docs/4-DGO黑电平矫正.md)，用常用镜头按[64 张暗场清单](docs/dgo/DGO-64-Checklist.png)拍完，选择一个目录即可一次计算三份文件。[28 档 ISO 实测与高光、暗部分配图](docs/0-功能介绍.md#动态范围对比)
 - **照片 LUT**。在取景和 JPEG 中应用 CUBE，支持 Q 速控选择、每个 LUT 独立的曝光与色彩参数、卡上导入和删除。Library 最多放 32 个 CUBE，同时可导入 16 个。
 - **OG RAW**。提供 8K RAW 和 4K SRAW 的 3:2 Full、Binned 模式。录制 59.94P 或 50P 时请选择 Binned 或 17:9，8K RAW 还需使用轻量级画质。

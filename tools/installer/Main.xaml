@@ -511,7 +511,7 @@
                 <Border DockPanel.Dock="Bottom" Background="{DynamicResource RailInset}" CornerRadius="10" Padding="14,11,14,12" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock Text="EOS R5 Mark II" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RailTitle}"/>
-                        <TextBlock FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,3,0,0" Text="支持固件 1.3.2  ·  插件 V7.3.1"/>
+                        <TextBlock FontSize="12" Foreground="{DynamicResource RailLabel}" Margin="0,3,0,0" Text="支持固件 1.3.2  ·  插件 V7.4.0"/>
                     </StackPanel>
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -605,7 +605,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Name="PageTitle" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource HeadingInk}" Text="存储卡"/>
-                    <TextBlock Name="PageHint" Foreground="{DynamicResource HintInk}" Style="{StaticResource Body}" Margin="0,4,8,0" Text="使用读卡器管理启动卡和 V7.3.1 插件文件，无需连接相机。"/>
+                    <TextBlock Name="PageHint" Foreground="{DynamicResource HintInk}" Style="{StaticResource Body}" Margin="0,4,8,0" Text="使用读卡器管理启动卡和 V7.4.0 插件文件，无需连接相机。"/>
                 </StackPanel>
                 <Border Name="StateBox" Grid.Column="1" Style="{StaticResource Chip}" Margin="12,0,0,0">
                     <StackPanel Orientation="Horizontal">
@@ -655,7 +655,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Heading}" Text="插件文件"/>
                                         <Border Background="#F1F2F4" CornerRadius="5" Padding="6,1,6,2" Margin="9,1,0,0" VerticalAlignment="Center">
-                                            <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text2}" Text="V7.3.1 · C3 Slim"/>
+                                            <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Text2}" Text="V7.4.0"/>
                                         </Border>
                                     </StackPanel>
                                 </DockPanel>
@@ -729,7 +729,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Style="{StaticResource Subtle}" Text="内置卡包"/>
-                                        <TextBlock Style="{StaticResource Value}" Text="V7.3.1 · C3 Slim"/>
+                                        <TextBlock Style="{StaticResource Value}" Text="V7.4.0"/>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -866,8 +866,12 @@
                                     <TextBlock Style="{StaticResource Heading}" Text="照片拍摄"/>
                                 </StackPanel>
                                 <DockPanel Style="{StaticResource FeatureRow}">
-                                    <TextBlock Style="{StaticResource FeatureName}" Text="双增益 DGO RAW"/>
-                                    <TextBlock Style="{StaticResource Body}" Text="合并同一次曝光的高、低增益读出，为亮部保留更多档位，减少高光剪切。支持全幅和 1.6× 裁切。&#10;机械快门和电子前帘支持单拍、L 和 H。已内置参考标定，可在「更多」中进行黑电平矫正。"/>
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="DGO RAW 双 ISO 融合"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="将同一次曝光的两种 ISO 读出合成一张 RAW，为亮部保留更多细节。支持全幅和 1.6× 裁切。&#10;机械快门和电子前帘支持单拍、L 和 H。已内置参考标定，可在「更多」中进行黑电平矫正。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="DGO RAW 显影"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="在支持的拍摄条件下，DGO 普通无损 RAW 会在 CR3 内写入基于 Camera Standard 的 Adobe 显影信息和佳能 DPP 配方，减少打开原片时的亮度回落。曝光或亮度滑块仍从 0 开始。"/>
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource FeatureRow}">
                                     <TextBlock Style="{StaticResource FeatureName}" Text="照片 LUT 与 Q 速控"/>
@@ -898,6 +902,10 @@
                                     <TextBlock Style="{StaticResource Body}" Text="支持 59.94P（NTSC）和 50P（PAL）。在兼容的 4K DCI 或 UHD 模式下选择 FINE 即可。"/>
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource FeatureRow}">
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="本版修复"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="修正 OG Binned 配合对焦呼吸校正时可能出现的开机黑屏，以及从低分辨率待机进入 UHD 59.94P FINE Log 录制后，切换取景器时两块屏幕同时变黑的问题。"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FeatureRow}">
                                     <TextBlock Style="{StaticResource FeatureName}" Text="变形镜头监看"/>
                                     <TextBlock Style="{StaticResource Body}" Text="取景和回放时可选择 1.25× 到 2.00× 的还原倍率，录制文件保持原始尺寸。"/>
                                 </DockPanel>
@@ -914,8 +922,8 @@
                                     <TextBlock Style="{StaticResource Body}" Text="可从 SD 卡启动插件，用 CFexpress 卡记录照片和短片。配置、LUT 和音效随启动卡加载。"/>
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource FeatureRow}">
-                                    <TextBlock Style="{StaticResource FeatureName}" Text="双语菜单"/>
-                                    <TextBlock Style="{StaticResource Body}" Text="机身设为简体中文时显示中文，其他语言显示英文。RAW 短片规格和确认提示保留英文。"/>
+                                    <TextBlock Style="{StaticResource FeatureName}" Text="三语菜单"/>
+                                    <TextBlock Style="{StaticResource Body}" Text="相机插件菜单和 Q 速控跟随机身语言显示简体中文、繁体中文或英文。其他语言使用英文，RAW 短片规格保留英文。"/>
                                 </DockPanel>
                             </StackPanel>
                         </Border>
@@ -1094,7 +1102,7 @@
                                         <Image Source="{StaticResource Crystal}" Width="35" Height="35"/>
                                     </Border>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="R52-Setsuna   ·   V7.3.1 C3 Slim" Style="{StaticResource Value}" Margin="0" FontSize="16"/>
+                                        <TextBlock Text="R52-Setsuna   ·   V7.4.0" Style="{StaticResource Value}" Margin="0" FontSize="16"/>
                                         <TextBlock Name="DeveloperRepoUrl" Style="{StaticResource Subtle}" FontSize="13"
                                                    Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
@@ -1251,7 +1259,7 @@
                 </Border>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="CrazyLantern" FontSize="18" FontFamily="Bahnschrift, Segoe UI" FontWeight="SemiBold" Foreground="{StaticResource Text1}"/>
-                  <TextBlock Text="R52 安装助手  ·  V7.3.1" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource Text3}"/>
+                  <TextBlock Text="R52 安装助手  ·  V7.4.0" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource Text3}"/>
                 </StackPanel>
               </DockPanel>
               <TextBlock Text="本软件免费提供，源码见项目仓库。" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="20" Foreground="{StaticResource Text1}"/>
