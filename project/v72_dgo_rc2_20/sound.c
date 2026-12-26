@@ -9,7 +9,9 @@ typedef struct {
     u64 pcm, table;
 } Receipt;
 _Static_assert(sizeof(Sample)==32 && sizeof(Receipt)==48,"FW132 layout");
+#ifndef SOUND_CODEC_ONLY
 extern volatile Receipt sound_state;
+#endif
 extern const volatile u32 volume_receipt[];
 extern int photo_service_tick(void *,u32);
 #define TABLE (*(volatile Sample *volatile *)0x27af10ul)
@@ -103,6 +105,7 @@ static int convert(int fd,const Format *fmt,u32 bytes,int16_t *out,u32 samples){
     while(used<samples)out[used++]=0;
     return PUBLISHED;
 }
+#ifndef SOUND_CODEC_ONLY
 static int original(volatile Sample *t){
     return t[3].pcm && t[3].bytes==ORIGINAL && t[3].khz==24 && t[3].bits==16 && t[3].channels==1;
 }
@@ -202,3 +205,4 @@ int sound_tick(void *service,u32 now){
     if(state==WAIT || state==PUBLISHED)update(&sound_state);
     return photo_service_tick(service,now);
 }
+#endif
