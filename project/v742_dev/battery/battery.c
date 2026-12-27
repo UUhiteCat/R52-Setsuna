@@ -102,7 +102,7 @@ static void update(const Property *property)
     if (region || window != face.owner)
         sync_icon(region ? window : 0, live);
     else
-        face.drawn = UNKNOWN;
+        hide();
 }
 
 static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *aux)
@@ -113,9 +113,12 @@ static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *
     return result;
 }
 
-/* The original burst client still owns its two layers. */
+/* Reuse the burst panel's paired display layers, with our own regions.
+ * They start inactive and stay hidden until the stock icon is matched. */
 uint64_t battery_install(Client previous, void *ctx)
 {
     hud.previous = previous;
+    for (int i = 0; i < 2; ++i)
+        layers[i] = battery_region_create(LCD_X, LCD_Y, WIDTH, HEIGHT, draw, NULL, i);
     return FN(0xe0b81050, uint64_t (*)(Client, void *))(event, ctx);
 }

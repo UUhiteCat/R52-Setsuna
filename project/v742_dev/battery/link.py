@@ -1,8 +1,15 @@
-"""Attach the battery caption to the existing V7.4.1 CtrlSrv client."""
+"""Attach a private battery HUD to the existing V7.4.1 CtrlSrv client."""
 
+import hashlib
 import struct
 
 from project.release_slim.build import where
+
+
+bindings = {
+    "battery_region_create": 0x7B122C,
+    "battery_clip_fill": 0x7B34A0,
+}
 
 
 def patch(main: bytearray, symbols: dict[str, int]):
@@ -14,6 +21,14 @@ def patch(main: bytearray, symbols: dict[str, int]):
     ):
         if main[pos:pos + len(expected)//2] != bytes.fromhex(expected):
             raise ValueError("Unexpected FW132 property API")
+    # These are the V7.4.1 render helpers, not the V7.0 addresses in BUILD.json.
+    for name, size, digest in (
+        ("battery_region_create", 268, "28965c82b62dd83553ad69387cec2d4de44631238926061404963c0ed635bf68"),
+        ("battery_clip_fill", 140, "3795c6130822d2736f16d9abc66b9956fca1a334d79a21e2edd19ce7fcae91f0"),
+    ):
+        pos = where(bindings[name])[1]
+        if hashlib.sha256(main[pos:pos + size]).hexdigest() != digest:
+            raise ValueError(f"Unexpected V7.4.1 HUD helper: {name}")
     # temp_gui_complete prepares x0=bar_render_event and x1=NULL. Keep those
     # arguments and the original store of the returned client handle.
     pc = 0x7B35DC

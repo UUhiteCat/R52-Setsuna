@@ -19,6 +19,7 @@ SECTIONS = {
     ".ui": (0x7B3A80, 0x7B49D0),
     ".menu_state": (0x3BDC60, 0x3BDFC0),
     ".battery": (0x3C6000, 0x3C7000),
+    ".battery_draw": (0x3DFB00, 0x3E0000),
 }
 
 
@@ -36,7 +37,8 @@ def compile_ui(zig):
                 "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra", "-Werror",
                 "-c", HERE / (name + ".c"), "-o", obj)
             objects.append(obj)
-        run("ld.lld", "--no-undefined", "-T", HERE / "main.ld", *objects, "-o", "ui.elf")
+        defs = [f"--defsym={key}={value:#x}" for key, value in battery.bindings.items()]
+        run("ld.lld", "--no-undefined", "-T", HERE / "main.ld", *defs, *objects, "-o", "ui.elf")
         with (Path(work) / "ui.elf").open("rb") as stream:
             elf = ELFFile(stream)
             symbols = {s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
