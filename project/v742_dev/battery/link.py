@@ -7,8 +7,6 @@ from project.release_slim.build import where
 
 
 bindings = {
-    "battery_region_create": 0x7B122C,
-    "battery_clip_fill": 0x7B34A0,
     "battery_not_recording": 0x782C34,
 }
 
@@ -18,10 +16,8 @@ def patch(main: bytearray, symbols: dict[str, int]):
     expected = bytes.fromhex("e2d30091e1e3009140008052ff1f00f9fcb3cd97e01f40f903008052400000b4032840b9")
     if not main.startswith(expected, 0x2A730):
         raise ValueError("Unexpected FW132 property API")
-    # V7.4.1 helpers and ogboot_native111_not_recording.
+    # V7.4.1 ogboot_native111_not_recording.
     for name, size, digest in (
-        ("battery_region_create", 268, "28965c82b62dd83553ad69387cec2d4de44631238926061404963c0ed635bf68"),
-        ("battery_clip_fill", 140, "3795c6130822d2736f16d9abc66b9956fca1a334d79a21e2edd19ce7fcae91f0"),
         ("battery_not_recording", 96, "311aa995988dc7b0b59bfee0fb906932fc45fd140ac2a3b0a7491a4df4349cd4"),
     ):
         pos = where(bindings[name])[1]

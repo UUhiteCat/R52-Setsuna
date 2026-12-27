@@ -1,34 +1,52 @@
-/* FW132. Match the stock live-view image between the time and IS
- * indicators. The camera still controls its visibility and warnings. */
+/* FW132 WinSys. The battery is an image (class 1), not a string field.
+ * Keep Canon in charge of the entire window, including font rasterization,
+ * layout transforms, compositing and the original warning resources. */
 #define ITEM FN(0xe0b85cf0, uintptr_t (*)(uintptr_t, unsigned))
+#define VISIBLE FN(0xe064de10, void (*)(uintptr_t, unsigned, unsigned))
 #define PAINT FN(0xe0b85e60, void (*)(uintptr_t))
-enum { ICON = 0x080c0e00, EMPTY = 0x50000000, LOW = 10, RETRY = 2000000 };
+enum {
+    ICON = 0x080c0e00, EMPTY = 0x50000000, WHITE = 0x40000001,
+    FRAME = 0xf430, CAP, LABEL, COUNTER = 0x3d, INNER = 42,
+    LOW = 10, RETRY = 2000000, PHOTO = 376, MOVIE = 240, ROW = 32, BANNER = 76
+};
 
 static struct {
-    uintptr_t owner, bitmap;
-    uint64_t retry;
-    uint32_t id, original, saved, evf, visible, mode;
-    int x, y;
+    uintptr_t owner, bitmap, parts[3];
+    uint64_t retry, repaint;
+    uint32_t id, original, saved, evf, drawn, mode, row_style, clock_id, failure;
+    int row;
+    char digits[4];
 } face;
 
-#include "render.h"
-
-/* WinSys returns an address and a 16-bit length. Copy the value while
- * still in the GUI callback. Never cache firmware property pointers. */
-static uint32_t word(unsigned id, unsigned key)
+/* Copy scalars only. WinSys owns both the value and the returned pointer.
+ * A byte-sized font selector need not be aligned like a resource token. */
+static __attribute__((noinline)) uint32_t scalar(unsigned id, unsigned key,
+                                                 unsigned bytes, unsigned fallback)
 {
     uintptr_t p = 0;
     uint16_t size = 0;
     unsigned rc = FN(0xe0b85b30, unsigned (*)(uintptr_t, unsigned, uintptr_t *,
                                               uint16_t *, unsigned))
         (face.owner, key, &p, &size, id);
-    return !rc && size == 4 && object(p) ? READ(p, uint32_t) : 0;
+    if (rc || size != bytes || p < 0x10000 || p > 0x5ffffffc || (p & (bytes - 1)))
+        return fallback;
+    return bytes == 1 ? READ(p, uint8_t) : READ(p, uint32_t);
 }
 
-static unsigned replace_image(uint32_t value)
+static uint32_t word(unsigned id, unsigned key)
+{
+    return scalar(id, key, 4, 0);
+}
+
+static unsigned set(unsigned id, unsigned key, const void *data, unsigned size)
 {
     return FN(0xe0b85a80, unsigned (*)(uintptr_t, unsigned, const void *, unsigned, unsigned))
-        (face.owner, ICON, &value, 4, face.id);
+        (face.owner, key, data, size, id);
+}
+
+static __attribute__((noinline)) unsigned put(unsigned id, unsigned key, uint32_t value)
+{
+    return set(id, key, &value, 4);
 }
 
 /* The class is the first word of the wrapped item (menu_settings.inc). */
@@ -40,21 +58,56 @@ static unsigned kind(uintptr_t wrapper)
     return object(item) ? READ(item, uint32_t) : 0;
 }
 
-/* The movie time and REC fields put the battery farther left. A banner
- * such as "no card" moves it to a second row. Match each slot narrowly,
- * using the display's 720x480 logical coordinates, never the whole row. */
-enum { MOVIE_X = 316, BANNER_X = 220, BANNER_Y = 71 };
+/* Coordinates in the 720x480 window, before the LCD/EVF transform.
+ * In both movie photos the battery is at x ~240. A no-card banner
+ * moves it down one row. The former x ~336 guess is near the IS icon. */
 static int position(unsigned id)
 {
     int x = -1, y = -1;
     FN(0xe0b857d0, void (*)(uintptr_t, int *, int *, unsigned))(face.owner, &x, &y, id);
-    if (face.mode == 2 && x >= 206 && x <= 226 && y >= 58 && y <= 76)
-        return BANNER_X;
-    if (y < 10 || y > 25)
+    if (face.mode == 2) {
+        if (x < 206 || x > 226)
+            return 0;
+        if (y >= 58 && y <= 76)
+            return BANNER;
+    } else if (x < 352 || x > 364) {
         return 0;
-    if (face.mode == 2)
-        return x >= 304 && x <= 322 ? MOVIE_X : 0;
-    return x >= 352 && x <= 364 ? SLOT_X : 0;
+    }
+    return y >= 10 && y <= 25 ? ROW : 0;
+}
+
+/* A movie layout can hide item 0x3d. Accept a time caption only if
+ * WinSys actually exposes a first-row HH:MM:SS literal to the left of
+ * the battery. Composite timers and opaque resource IDs are ineligible. */
+static __attribute__((noinline)) int clock_caption(unsigned id)
+{
+    int x = -1, y = -1;
+    FN(0xe0b857d0, void (*)(uintptr_t, int *, int *, unsigned))(face.owner, &x, &y, id);
+    if (x < 64 || x > (face.mode == 2 ? 205 : 300) || y < 0 || y > 25 || !word(id, 1))
+        return 0;
+    uintptr_t p = 0;
+    uint16_t size = 0;
+    unsigned rc = FN(0xe0b85b30, unsigned (*)(uintptr_t, unsigned, uintptr_t *,
+                                              uint16_t *, unsigned))
+        (face.owner, 11, &p, &size, id);
+    if (rc || size != 9 || p < 0x10000 || p > 0x5ffffff7 || READ(p + 8, uint8_t))
+        return 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        unsigned c = READ(p + i, uint8_t);
+        if ((i == 2 || i == 5) ? c != ':' : c - '0' > 9)
+            return 0;
+    }
+    return 1;
+}
+
+static __attribute__((noinline)) unsigned caption_source(void)
+{
+    if (kind(ITEM(face.owner, COUNTER)) == 14 && word(COUNTER, 1))
+        return COUNTER;
+    unsigned id = face.clock_id;
+    if (id && id < 256 && kind(ITEM(face.owner, id)) == 14 && clock_caption(id))
+        return id;
+    return 0;
 }
 
 /* Identify the live battery slot rather than assuming a neighbouring ID
@@ -62,13 +115,16 @@ static int position(unsigned id)
  * position AND native aspect ratio. Never substitute a guessed token. */
 static void locate(void)
 {
-    face.id = 0;
+    face.id = face.clock_id = 0;
     for (unsigned i = 1; i < 256; ++i) {
         uintptr_t wrapper = ITEM(face.owner, i);
-        if (kind(wrapper) != 1)
+        unsigned type = kind(wrapper);
+        if (type == 14 && i != COUNTER && clock_caption(i))
+            face.clock_id = face.clock_id ? 256 : i;
+        if (type != 1)
             continue;
-        int x = position(i);
-        if (!x || !word(i, 1))
+        int row = position(i);
+        if (!row || !word(i, 1))
             continue;
         unsigned token = word(i, ICON);
         if ((token >> 28) != 4)
@@ -86,45 +142,135 @@ static void locate(void)
             return;
         }
         face.id = i;
-        face.x = x;
-        face.y = x == BANNER_X ? BANNER_Y : SLOT_Y;
+        face.row = row;
         face.original = token;
         face.bitmap = wrapper;
     }
 }
 
-/* Retain the camera's visibility bit. Only exchange the matched image
- * resource while its original value is current. A new native resource
- * (warning, external power, etc.) always wins over the numeric face. */
+static int owned(unsigned id)
+{
+    uintptr_t p = face.parts[id - FRAME];
+    return p && ITEM(face.owner, id) == p && kind(p) == (id == LABEL ? 14u : 10u);
+}
+
+static void parts(unsigned visible)
+{
+    for (unsigned id = FRAME; id <= LABEL; ++id)
+        if (owned(id))
+            VISIBLE(face.owner, id, visible);
+}
+
+/* A single native caption and two native frame controls. Configure them
+ * hidden, just as the stock movie chooser does. Never stack copies of text
+ * to fake an outline. Keep a separate, measured box for each new value. */
+static __attribute__((noinline)) enum BatteryStatus prepare(void)
+{
+    static const int8_t boxes[][4] = {
+        {-23, -17, 46, 34}, {-26, -5, 4, 10}, {-21, -18, INNER, 32}
+    };
+    int x = face.mode == 2 ? MOVIE : PHOTO;
+    for (unsigned id = FRAME; id <= LABEL; ++id) {
+        const int8_t *b = boxes[id - FRAME];
+        unsigned type = id == LABEL ? 14 : 10;
+        if (!owned(id)) {
+            if (valid(ITEM(face.owner, id)))
+                return CONTROL_FAILED;
+            uintptr_t created = FN(0xe0b896e0, uintptr_t (*)(uintptr_t, unsigned, int, int,
+                                                              int, int, unsigned))
+                (face.owner, type, x + b[0], face.row + b[1], b[2], b[3], id);
+            if (!valid(created))
+                return CONTROL_FAILED;
+            uintptr_t widget = ITEM(face.owner, id);
+            if (kind(widget) != type)
+                return CONTROL_FAILED;
+            face.parts[id - FRAME] = widget;
+            VISIBLE(face.owner, id, 0);
+        }
+        if (id != LABEL) {
+            /* Frame mask and ink keys from movie_size_window.c. Only the
+             * terminal is solid (class-10 fill key from native_ui.c). */
+            if (put(id, 0x030c0900, id == CAP) || put(id, 0xd00, 1) ||
+                put(id, 0xb00, 2) || put(id, 0xf00, WHITE) ||
+                put(id, 0x1000, WHITE) || put(id, 0x1100, WHITE) || put(id, 0x1200, WHITE))
+                return CONTROL_FAILED;
+            FN(0xe0b856a0, void (*)(uintptr_t, int, int, unsigned))
+                (face.owner, x + b[0], face.row + b[1], id);
+        }
+    }
+
+    /* Reuse the shooting row's literal caption style only when the class
+     * matches. Otherwise use the 0x251:8 recording caption's metrics and
+     * the live-view white palette entry. Never copy pointer properties. */
+    static const struct { uint16_t key, bytes; uint32_t value; } style[] = {
+        {0x300,4,0}, {0x400,4,0}, {0xe00,4,1}, {0x1500,1,0xfe},
+        {0x800,4,WHITE}, {0xf00,4,WHITE}
+    };
+    unsigned source = caption_source();
+    face.row_style = source;
+    for (unsigned i = 0; i < sizeof style / sizeof *style; ++i) {
+        unsigned key = style[i].key, n = style[i].bytes;
+        uint32_t value = source ? scalar(source, key, n, UINT32_MAX) : UINT32_MAX;
+        if (value == UINT32_MAX) {
+            face.row_style = 0;
+            value = style[i].value;
+        }
+        if (set(LABEL, key, &value, n))
+            return CONTROL_FAILED;
+    }
+
+    char *p = face.digits;
+    if (hud.level == 100)
+        *p++ = '1';
+    *p++ = '0' + hud.level / 10 % 10;
+    *p++ = '0' + hud.level % 10;
+    *p++ = 0;
+    if (set(LABEL, 11, face.digits, p - face.digits))
+        return CONTROL_FAILED;
+    unsigned width = FN(0xe07706b0, unsigned (*)(uintptr_t, unsigned))(face.owner, LABEL);
+    if (!width || width > INNER)
+        return NO_SPACE;
+    FN(0xe0b858d0, void (*)(uintptr_t, int, int, unsigned))(face.owner, width, 32, LABEL);
+    FN(0xe0b856a0, void (*)(uintptr_t, int, int, unsigned))
+        (face.owner, x - (int)width / 2, face.row - 18, LABEL);
+    return NATIVE_TEXT;
+}
+
+/* Never write into a replaced native widget or over a newer image.
+ * Keep a failed restore pending until a later GUI event can retry it. */
 static void restore(int repaint)
 {
-    if (!face.saved && !face.visible)
-        return;
-    hide();
-    int changed = 0;
-    if (face.saved && ITEM(face.owner, face.id) == face.bitmap) {
+    unsigned changed = face.drawn;
+    if (face.drawn) {
+        parts(0);
+        face.drawn = 0;
+    }
+    if (face.saved && ITEM(face.owner, face.id) == face.bitmap && kind(face.bitmap) == 1) {
         unsigned current = word(face.id, ICON);
-        if (!current || (current == EMPTY && replace_image(face.saved)))
+        if (!current || (current == EMPTY && put(face.id, ICON, face.saved)))
             return;
-        changed = current == EMPTY;
+        changed |= current == EMPTY;
     }
     face.saved = 0;
-    face.retry = 0;
     if (changed && repaint)
         PAINT(face.owner);
 }
 
-/* A missed lookup or a slow display at startup is not a permanent
- * failure. Avoid scanning all widgets on every property notification. */
 static enum BatteryStatus sync_icon(uintptr_t window, int live, unsigned mode, uint64_t now)
 {
-    if (face.owner != window) {
-        hide();
-        face.owner = window;
-        face.id = face.saved = face.retry = 0;
+    /* A menu may temporarily detach and then reattach the same window.
+     * Do not dereference it while detached or lose ownership of its IDs. */
+    if (!window) {
+        face.retry = 0;
+        return OFF;
     }
-    if (!window || !valid((uintptr_t)layers[0]) || !valid((uintptr_t)layers[1]))
-        return NO_LAYER;
+    if (face.owner != window) {
+        /* The old window owns its children and may already be gone. */
+        face.owner = window;
+        face.id = face.saved = face.drawn = face.retry = 0;
+        for (unsigned i = 0; i < 3; ++i)
+            face.parts[i] = 0;
+    }
     if (!live || hud.level <= LOW || hud.level > 100) {
         restore(live);
         face.retry = 0;
@@ -139,6 +285,10 @@ static enum BatteryStatus sync_icon(uintptr_t window, int live, unsigned mode, u
         face.mode = mode;
         face.id = face.retry = 0;
     }
+    if (face.id && ITEM(window, face.id) != face.bitmap) {
+        restore(1);
+        face.id = face.retry = 0;
+    }
     if (!face.id) {
         if (now < face.retry)
             return NO_MATCH;
@@ -149,17 +299,13 @@ static enum BatteryStatus sync_icon(uintptr_t window, int live, unsigned mode, u
         }
         face.retry = 0;
     }
-    if (ITEM(window, face.id) != face.bitmap || position(face.id) != face.x) {
+    if (kind(face.bitmap) != 1 || position(face.id) != face.row) {
         restore(1);
-        if (!face.saved) {
-            face.id = 0;
-            face.retry = 0;
-        }
+        if (!face.saved)
+            face.id = face.retry = 0;
         return NO_MATCH;
     }
     unsigned icon = word(face.id, ICON);
-    /* Keep the original token across warnings. Never adopt a replacement
-     * as the normal battery just because the dimensions happen to match. */
     if (icon != face.original && !(face.saved && icon == EMPTY)) {
         restore(1);
         return SYSTEM_ICON;
@@ -170,46 +316,65 @@ static enum BatteryStatus sync_icon(uintptr_t window, int live, unsigned mode, u
             face.id = 0;
         return HIDDEN;
     }
-    unsigned colors = shades();
-    if (!colors) {
-        restore(1);
-        return NO_INK;
-    }
-    unsigned state = colors | hud.level;
-    if (face.visible && __atomic_load_n(&painted, __ATOMIC_ACQUIRE) !=
-                        __atomic_load_n(&activation, __ATOMIC_RELAXED)) {
-        if (now < face.retry)
-            return AWAIT_PAINT;
-        hide();
-    }
-    if (!face.visible) {
-        if (now < face.retry)
-            return WRITE_FAILED;
-        if (!place(evf))
-            return MOVE_FAILED;
-        face.retry = now + RETRY;
-        display(state);
-        return AWAIT_PAINT;
-    }
+    if (now < face.retry)
+        return face.failure;
 
-    /* A paint has now completed. Canon can republish its icon on several
-     * consecutive messages. Bound the number of whole-window redraws
-     * without delaying native warnings or a new percentage. */
-    if (icon != EMPTY && (!face.saved || now >= face.retry)) {
-        face.saved = icon;
-        unsigned rc = replace_image(EMPTY);
-        unsigned after = word(face.id, ICON);
-        if (rc || after != EMPTY) {
-            if (!rc && !after)
-                replace_image(icon);
+    int changed = face.drawn != hud.level || !owned(FRAME) || !owned(CAP) || !owned(LABEL) ||
+                  !word(FRAME, 1) || !word(CAP, 1) || !word(LABEL, 1);
+    if (changed) {
+        if (face.drawn)
+            parts(0);
+        face.drawn = 0;
+        enum BatteryStatus rc = prepare();
+        if (rc != NATIVE_TEXT) {
             restore(1);
             face.retry = now + RETRY;
+            face.failure = rc;
+            return rc;
+        }
+        /* Recheck after creating controls: a warning may have arrived. */
+        if (ITEM(window, face.id) != face.bitmap || word(face.id, ICON) != icon ||
+            !word(face.id, 1)) {
+            restore(1);
+            return SYSTEM_ICON;
+        }
+    }
+
+    /* Canon can republish the icon on consecutive events. Throttle only
+     * explicit repaint requests, never the exclusion of the two faces. */
+    if (icon != EMPTY) {
+        face.saved = icon;
+        unsigned rc = put(face.id, ICON, EMPTY);
+        unsigned after = word(face.id, ICON);
+        if (rc || after != EMPTY) {
+            if (!rc && !after && ITEM(window, face.id) == face.bitmap)
+                put(face.id, ICON, icon);
+            restore(1);
+            face.retry = now + RETRY;
+            face.failure = WRITE_FAILED;
             return WRITE_FAILED;
         }
-        face.retry = now + RETRY;
+    }
+    if (changed) {
+        if (!owned(FRAME) || !owned(CAP) || !owned(LABEL) ||
+            ITEM(window, face.id) != face.bitmap || !word(face.id, 1)) {
+            restore(1);
+            face.retry = now + RETRY;
+            face.failure = CONTROL_FAILED;
+            return CONTROL_FAILED;
+        }
+        parts(1);
+        face.drawn = hud.level;
+        if (!word(FRAME, 1) || !word(CAP, 1) || !word(LABEL, 1)) {
+            restore(1);
+            face.retry = now + RETRY;
+            face.failure = CONTROL_FAILED;
+            return CONTROL_FAILED;
+        }
+    }
+    if (changed || (icon != EMPTY && now >= face.repaint)) {
+        face.repaint = now + RETRY;
         PAINT(window);
     }
-    if (__atomic_load_n(&snapshot, __ATOMIC_RELAXED) != state)
-        display(state);
-    return (uint8_t)(colors >> 16) == 1 ? MONOCHROME : GRAYSCALE;
+    return face.row_style ? ROW_STYLE : NATIVE_TEXT;
 }

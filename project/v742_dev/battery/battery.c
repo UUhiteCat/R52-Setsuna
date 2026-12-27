@@ -110,30 +110,26 @@ static void update(const Property *property)
     unsigned status = OFF;
     if (region || window != face.owner)
         status = sync_icon(region ? window : 0, live, mode, now);
-    else
-        hide();
     __atomic_store_n(&report_status, live ? status : OFF, __ATOMIC_RELEASE);
 }
 
 static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *aux)
 {
     uint64_t result = hud.previous(ctx, kind, arg, data, aux);
-    if (kind == PROPERTY_EVENT)
+    /* Native setters and redraws can synchronously notify CtrlSrv. Always
+     * chain to Canon, but never enter the widget transaction recursively. */
+    static unsigned updating;
+    if (kind == PROPERTY_EVENT && !updating) {
+        updating = 1;
         update(data);
+        updating = 0;
+    }
     return result;
 }
 
-/* Reuse the burst panel's paired display layers, with our own regions.
- * They start inactive and stay hidden until the stock icon is matched. */
+/* Canon's live window will own the widgets once its battery is visible. */
 uint64_t battery_install(Client previous, void *ctx)
 {
     hud.previous = previous;
-    for (int i = 0; i < 2; ++i) {
-        void *r = battery_region_create(LCD_X, LCD_Y, WIDTH, HEIGHT, draw, NULL, i);
-        uintptr_t p = (uintptr_t)r;
-        if (object(p) && READ(p, uintptr_t) == 0xe2cf69e8 &&
-            READ(p + 0x28, uintptr_t) == (uintptr_t)draw && READ(p + 0x38, unsigned) == (unsigned)i)
-            layers[i] = r;
-    }
     return FN(0xe0b81050, uint64_t (*)(Client, void *))(event, ctx);
 }

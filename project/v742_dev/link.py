@@ -19,7 +19,7 @@ SECTIONS = {
     ".ui": (0x7B3A80, 0x7B49D0),
     ".menu_state": (0x3BDC60, 0x3BDFC0),
     ".battery": (0x3C6000, 0x3C7000),
-    ".battery_draw": (0x3DFB00, 0x3E0000),
+    ".battery_controls": (0x3DFB00, 0x3E0000),
 }
 
 

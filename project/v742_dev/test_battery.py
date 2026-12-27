@@ -2,7 +2,7 @@
 import struct
 import sys
 import unittest
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from unicorn.arm64_const import UC_ARM64_REG_X0
@@ -15,35 +15,22 @@ else:
 OUT = Path("dist/dev")
 WINDOW, REGION, MESSAGE, DATA = 0x640000, 0x650000, 0x660000, 0x670000
 EVENT, REPORT = 0x10400001, 0x8003001D
-COUNT, BATTERY = 0x3D, 0x46
+COUNT, BATTERY, FIRST = 0x3D, 0x46, 0xF430
 IMAGE, STOCK, EMPTY = 0x080C0E00, 0x40000233, 0x50000000
 BITMAP, VALUE, TEMPORARY = 0x680000, 0x690000, 0x6A0000
-REGIONS = (0x600100, 0x600200, 0x600300, 0x600400)
-LAYERS = REGIONS[2:]
-EVF_ORIGIN = (152, 9)  # Nonzero on both axes to catch a lost or doubled offset.
-WIDTH, HEIGHT, BODY = 40, 22, 36
-LCD_ORIGIN, EVF_OFFSET = (508, 51), (356, 21)
-CLEAR, WHITE, BLACK, GRAY, LIGHT = range(0x40000000, 0x40000005)
-PALETTE = (0, 0xFFFFFFFF, 0xFF000000, 0xFF808080, 0xFFCCCCCC)
-
-
-def argb(index):
-    return PALETTE[index] if index < len(PALETTE) else 0xFFFFFFFF
-
-
-def digit_ink(pixels):
-    """Exclude the white rim and attached terminal from the digit mask."""
-    return {(x, y) for (x, y), color in pixels.items()
-            if 2 <= x <= 33 and 3 <= y <= 18 and color == WHITE}
-
-
-def render_battery(out, level):
-    """Return the linked painter's {(x, y): ARGB} pixels for one numeric battery."""
-    t = BatteryTest()
-    t.setup_camera(Path(out))
-    t.send(level)
-    t.assertEqual(t.active, set(LAYERS))
-    return {point: argb(color - CLEAR) for point, color in t.render().items()}
+FRAME, CAP, LABEL = FIRST, FIRST + 1, FIRST + 2
+PARTS = {FRAME: 10, CAP: 10, LABEL: 14}
+PHOTO, MOVIE, BANNER = (376, 32), (240, 32), (240, 76)
+WHITE = struct.pack("<I", 0x40000001)
+DEFAULT_STYLE = {
+    0x300: struct.pack("<I", 0), 0x400: struct.pack("<I", 0), 0xE00: struct.pack("<I", 1),
+    0x1500: b"\xfe", 0x800: WHITE, 0xF00: WHITE,
+}
+# Give each scalar a distinct value so a swapped key or a default is detectable.
+COUNTER_STYLE = {
+    0x300: struct.pack("<I", 1), 0x400: struct.pack("<I", 2), 0xE00: struct.pack("<I", 7),
+    0x1500: b"\x83", 0x800: struct.pack("<I", 0x40000003), 0xF00: struct.pack("<I", 0x40000004),
+}
 
 
 @dataclass
@@ -52,28 +39,32 @@ class Widget:
     kind: int
     x: int
     y: int
+    w: int = 44
+    h: int = 32
     visible: bool = True
+    owned: bool = False
     image: int = 0
+    text: str = ""
+    style: dict = field(default_factory=dict)
 
 
 class BatteryTest(unittest.TestCase):
     def setUp(self):
         self.setup_camera(OUT)
 
-    def setup_camera(self, out, fail_region=None, *, linked_regions=False):
+    def setup_camera(self, out):
         c = self.c = Camera(out)
-        self.regions, self.clients = [], []
-        self.active, self.positions, self.refreshes = set(), {}, []
-        self.pending = set()
-        self.fail_region = fail_region
+        self.regions, self.clients, self.created = [], [], []
         self.info, self.evf = 1, 0
         self.now = 1
         self.requests, self.reads, self.image_writes = [], [], []
-        self.cache_bytes = 96
+        self.cache_bytes, self.forced_width = 96, None
         self.fail_blank_readback = False
+        self.measured = set()
         self.bitmaps = {STOCK: (BITMAP, 38), STOCK + 1: (BITMAP + 0x100, 18)}
         self.next_ptr = 0x700000
-        self.redraws = 0
+        self.fail_create, self.fail_caption, self.redraws = None, False, 0
+        self.fail_swap = False
         self.c.write(0x232EC0, struct.pack("<Q", 0x6B0000))
         self.c.write(0x6B0960, struct.pack("<I", 1))
         self.c.write(0x3DF7E4, struct.pack("<I", 1))
@@ -84,39 +75,29 @@ class BatteryTest(unittest.TestCase):
         c.stub(0xE05BAC50, self.request)
         c.stub(0xE139D440, lambda *_: self.now)
         c.stub(0xE05195A0, lambda *_: 0)
-        if linked_regions:
-            # Execute sqr_region_create at 0x7B122C, including its field stores.
-            c.stub(0xE0B80620, self.allocate_region)
-            c.stub(0xE0B92EF0, self.register_region)
-        else:
-            c.stub(0x7B122C, self.create_region)
+        c.stub(0x7B122C, self.create_region)
         c.stub(0x7B1C20, lambda *args: self.clients.append(args) or 73)
         c.stub(0xE0B81050, self.register)
         c.stub(0xE06F5C60, lambda *_: self.info)
         c.stub(0xE07B7CD0, lambda source, *_: TEMPORARY if source == 9 else 0)
         c.stub(0xE064E020, lambda *_: self.evf)
         for address, fn in {
-            0xE0B85CF0: self.lookup, 0xE0B85E60: self.repaint,
+            0xE0B85CF0: self.lookup, 0xE0B896E0: self.create_widget,
             0xE0B85B30: self.get_prop, 0xE0B85A80: self.set_prop,
             0xE0B857D0: self.position, 0xE0B90650: self.bitmap, 0xE0BD1600: self.bitmap_size,
             0xE0B8D3D0: lambda *_: 23,
-            0xE0B8D3F0: lambda i, *_: argb(i),
-            0xE0B830B0: self.layout, 0xE0B93C90: self.move,
-            0xE0B93F40: self.show, 0xE0B940B0: self.hide, 0xE0B94180: self.redraw,
-            # Keep the linked clipping routine at 0x7B34A0 intact.
-            0xE0B94810: self.paint, 0xE0B94850: self.clear,
+            0xE0B8D3F0: lambda i, *_: 0xFF000000 if i == 2 else 0xFFFFFFFF,
+            0xE07706B0: self.measure, 0xE0B858D0: self.resize,
+            0xE0B856A0: self.move, 0xE064DE10: self.show, 0xE0B85E60: self.repaint,
         }.items():
             c.stub(address, fn)
-        # No synthetic captions, frame widgets or changes to Canon's visibility bit.
-        for address in (0xE0B896E0, 0xE07706B0, 0xE0B858D0, 0xE0B856A0, 0xE064DE10):
-            c.stub(address, lambda *_, a=address: self.fail(f"Unexpected widget API {a:#x}"))
+        # Native windows own the display transform, compositing and glyphs.
+        for address in (0xE0B830B0, 0xE0B94850, 0xE0B94810, 0xE0B94180, 0xE0B93C90,
+                        0xE0B93F40, 0xE0B940B0):
+            c.stub(address, lambda *_, a=address: self.fail(f"Unexpected raw graphics API {a:#x}"))
         c.call(0x7B352C, 0, 0, 0, 0)  # actual temp_gui_complete registration
         self.assertEqual(c.read(0x7B4A40, 8), struct.pack("<Q", 0x620000))
-        self.assertEqual([r[:5] for r in self.regions[:2]], [(334, 46, 44, 32, i) for i in (0, 1)])
-        if fail_region is None:
-            self.assertEqual([r[:5] for r in self.regions[2:]],
-                             [(*LCD_ORIGIN, WIDTH, HEIGHT, i) for i in (0, 1)])
-        self.assertFalse(self.active)
+        self.assertEqual(self.regions, [(334, 46, 44, 32, i) for i in (0, 1)])
 
     def mount(self, window):
         self.window, self.widgets = window, {}
@@ -143,29 +124,9 @@ class BatteryTest(unittest.TestCase):
         return self.c.u.reg_read(UC_ARM64_REG_X0 + index)
 
     def create_region(self, x, y, w, h):
-        slot = len(self.regions)
-        self.assertLess(slot, len(REGIONS))
-        self.regions.append((x, y, w, h, self.arg(6), self.arg(4), self.arg(5)))
-        if slot == self.fail_region:
-            return 3
-        self.c.write(REGIONS[slot], struct.pack("<Q12xiiii4xQQI", 0xE2CF69E8, x, y, w, h,
-                                              self.arg(4), self.arg(5), self.arg(6)))
-        self.positions[REGIONS[slot]] = x, y
-        return REGIONS[slot]
-
-    def allocate_region(self, size, *_):
-        self.assertEqual(size, 0x50)
-        region = REGIONS[len(self.regions)]
-        self.c.write(region, b"\xA5" * size)
-        return region
-
-    def register_region(self, region, *_):
-        self.assertEqual(region, REGIONS[len(self.regions)])
-        vtable, active, x, y, w, h, draw, context, layer = struct.unpack(
-            "<QI8xiiii4xQQI", self.c.read(region, 0x3C))
-        self.assertEqual((vtable, active), (0xE2CF69E8, 0))
-        self.positions[region] = x, y
-        self.regions.append((x, y, w, h, layer, draw, context))
+        self.regions.append((x, y, w, h, self.arg(6)))
+        self.assertLessEqual(len(self.regions), 2, "only the two original burst regions should exist")
+        return 0x600000 + 0x100 * len(self.regions)
 
     def register(self, client, context, *_):
         self.client = client
@@ -175,10 +136,30 @@ class BatteryTest(unittest.TestCase):
     def check_window(self, window):
         self.assertEqual(window, self.window)
         self.assertTrue(window > 3 and not window & 1, "use of a destroyed window")
+        self.assertEqual(self.c.read(window + 8, 8), struct.pack("<Q", REGION),
+                         "use of a detached window")
 
     def lookup(self, window, item, *_):
         self.check_window(window)
         return self.widgets[item].ptr if item in self.widgets else 0
+
+    def owned(self, window, item):
+        self.check_window(window)
+        self.assertIn(item, self.widgets)
+        self.assertTrue(self.widgets[item].owned, f"unexpected write to native widget {item:#x}")
+        return self.widgets[item]
+
+    def create_widget(self, window, kind, x, y):
+        self.check_window(window)
+        item = self.arg(6)
+        self.assertIn(item, PARTS)
+        self.assertEqual(kind, PARTS[item])
+        self.assertNotIn(item, self.widgets, "occupied widget ID")
+        if self.fail_create == item:
+            return 3
+        widget = self.widget(item, kind, x, y, w=self.arg(4), h=self.arg(5), owned=True)
+        self.created.append(widget.ptr)
+        return widget.ptr
 
     def position(self, window, x, y, item):
         self.check_window(window)
@@ -203,106 +184,107 @@ class BatteryTest(unittest.TestCase):
             return 0x19
         if key == 1:
             raw = struct.pack("<I", widget.visible)
+        elif key == 11 and widget.kind == 14 and widget.text:
+            raw = widget.text.encode("ascii") + b"\x00"
         elif key == IMAGE and widget.kind == 1:
             if widget.image == EMPTY and self.fail_blank_readback:
                 return 0x19
             raw = struct.pack("<I", widget.image)
         else:
+            raw = widget.style.get(key)
+        if raw is None:
             return 0x19
-        self.c.write(VALUE, raw)
-        self.c.write(address, struct.pack("<Q", VALUE))
+        # The one-byte font selector need not have word alignment.
+        location = VALUE + 1 if key == 0x1500 else VALUE
+        self.c.write(location, raw)
+        self.c.write(address, struct.pack("<Q", location))
         self.c.write(size, struct.pack("<H", len(raw)))
         return 0
 
     def set_prop(self, window, key, address, size):
         self.check_window(window)
-        self.assertIs(self.widgets[self.arg(4)], self.battery)
-        self.assertEqual((key, size), (IMAGE, 4))
-        token, = struct.unpack("<I", self.c.read(address, size))
-        self.assertIn(token, (EMPTY, STOCK))
-        self.image_writes.append(token)
-        self.battery.image = token
+        item = self.arg(4)
+        raw = self.c.read(address, size)
+        if self.widgets[item] is self.battery:
+            # Only the resource may change. Canon still owns placement and visibility.
+            self.assertEqual((key, size), (IMAGE, 4))
+            token, = struct.unpack("<I", raw)
+            self.assertIn(token, (EMPTY, STOCK))
+            self.image_writes.append(token)
+            if token == EMPTY and self.fail_swap:
+                return 0x19
+            self.battery.image = token
+            return 0
+        widget = self.owned(window, item)
+        if widget.kind == 14 and key == 11:
+            if self.fail_caption:
+                return 0x19
+            self.assertRegex(raw, rb"^(?:100|[1-9]?[0-9])\x00\Z")
+            widget.text = raw[:-1].decode("ascii")
+        else:
+            widget.style[key] = raw
         return 0
+
+    def measure(self, window, item, *_):
+        widget = self.owned(window, item)
+        self.assertEqual(widget.kind, 14)
+        self.assertTrue(widget.text)
+        self.measured.add(widget.text)
+        # Deliberately vary the width even for values of the same length.
+        if self.forced_width is not None:
+            return self.forced_width
+        return sum(6 if ch == "1" else 10 for ch in widget.text)
+
+    def resize(self, window, w, h, item):
+        widget = self.owned(window, item)
+        widget.w, widget.h = w, h
+
+    def move(self, window, x, y, item):
+        widget = self.owned(window, item)
+        widget.x, widget.y = x, y
+
+    def show(self, window, item, visible, _):
+        if visible:
+            self.assertEqual(self.battery.image, EMPTY, "showing the face over the stock bitmap")
+        self.owned(window, item).visible = bool(visible)
 
     def repaint(self, window, *_):
         self.check_window(window)
+        if self.displayed():
+            self.assertEqual(self.battery.image, EMPTY, "redrawing both batteries together")
         self.redraws += 1
 
-    def layout(self, display, x, y, _):
-        self.assertEqual(display, 1)
-        self.c.write(x, struct.pack("<I", EVF_ORIGIN[0]))
-        self.c.write(y, struct.pack("<I", EVF_ORIGIN[1]))
-
-    def move(self, region, x, y, _):
-        self.assertIn(region, LAYERS)
-        self.assertNotIn(region, self.active, "hide a region before changing its origin")
-        self.positions[region] = x, y
-        self.c.write(region + 0x14, struct.pack("<ii", x, y))
-
-    def show(self, region, *_):
-        self.assertIn(region, LAYERS)
-        self.assertIn(region, self.positions)
-        self.active.add(region)
-        self.pending.add(region)
-        self.refreshes.append((region, (0, 0, WIDTH, HEIGHT)))
-        self.redraws += 1
-
-    def hide(self, region, *_):
-        self.assertIn(region, LAYERS)
-        self.active.discard(region)
-        self.pending.discard(region)
-        self.redraws += 1
-
-    def redraw(self, region, x, y, w):
-        self.assertIn(region, LAYERS)
-        self.refreshes.append((region, (x, y, w, self.arg(4))))
-        self.redraws += 1
-
-    def clear(self, region, x, y, w):
-        self.assertEqual(self.arg(5), CLEAR, "only transparency bypasses native display gain")
-        self.paint(region, x, y, w)
-
-    def paint(self, region, x, y, w):
-        self.assertEqual(region, self.target)
-        h, color = self.arg(4), self.arg(5)
-        left, top, right, bottom = self.clip
-        self.assertTrue(left <= x < x+w <= right and top <= y < y+h <= bottom)
-        self.assertTrue(CLEAR <= color < CLEAR + 32)
-        for row in range(y, y+h):
-            for col in range(x, x+w):
-                self.assertNotIn((col, row), self.pixels, "pixel drawn twice in one pass")
-                self.pixels[col, row] = color
-
-    def render(self, rect=None, slot=2):
-        """Run the linked callback and return palette tokens in local coordinates."""
-        _, _, width, height, _, draw, context = self.regions[slot]
-        x, y, w, h = rect or (0, 0, width, height)
-        self.clip = max(0, x), max(0, y), min(width, x+w), min(height, y+h)
-        self.target = REGIONS[slot]
-        self.pixels = {}
-        self.c.call(draw, self.target, context, x, y, w, h)
-        self.pending.discard(self.target)
-        return self.pixels
+    def displayed(self):
+        return [w for w in self.widgets.values() if w.owned and w.visible]
 
     def assert_stock(self, image=STOCK):
         self.assertEqual(self.battery.image, image)
-        self.assertFalse(self.active)
+        self.assertFalse(self.displayed())
 
-    def assert_display(self, level):
+    def assert_display(self, level, center=PHOTO, *, style=None):
         self.assertEqual(self.battery.image, EMPTY)
         self.assertTrue(self.battery.visible)
-        self.assertEqual(self.active, set(LAYERS))
-        expected = tuple(a + b for a, b in zip(EVF_ORIGIN, EVF_OFFSET)) if self.evf else LCD_ORIGIN
-        self.assertEqual({self.positions[r] for r in LAYERS}, {expected})
-        pixels = self.render()
-        self.assertEqual(len(pixels), WIDTH * HEIGHT)
-        # Sample both sides of the digits without including the rounded corners.
-        split = (BODY * level + 50) // 100
-        for y in (2, 19):
-            for x in range(3, 33):
-                self.assertEqual(pixels[x, y], BLACK if x < split else GRAY, (level, x, y))
-        self.assertTrue(digit_ink(pixels))
-        return pixels
+        self.assertEqual({i: w.kind for i, w in self.widgets.items() if w.owned and w.visible}, PARTS)
+        frame, cap, text = (self.widgets[i] for i in (FRAME, CAP, LABEL))
+        self.assertEqual(text.text, str(level))
+        self.assertIn(text.text, self.measured)
+        self.assertEqual({k: text.style[k] for k in DEFAULT_STYLE},
+                         DEFAULT_STYLE if style is None else style)
+        self.assertTrue(0 < text.w <= 42)
+        x, y = center
+        self.assertAlmostEqual(frame.x + frame.w / 2, x, delta=0.5)
+        self.assertEqual(frame.y + frame.h / 2, y)
+        self.assertAlmostEqual(text.x + text.w / 2, x, delta=0.5)
+        # FW132 renders native glyphs two pixels below the box center.
+        self.assertEqual(text.y + text.h / 2 + 2, y)
+        self.assertLess(cap.x, frame.x)
+        self.assertGreaterEqual(cap.x + cap.w, frame.x)
+        self.assertLess(cap.h, frame.h)
+        self.assertEqual(cap.y + cap.h / 2, y)
+        # Stay between the time counter and the next native icon.
+        left, right = (348, 401) if center == PHOTO else (211, 270)
+        for part in (frame, cap, text):
+            self.assertTrue(left <= part.x < part.x + part.w <= right, part)
 
     def read_cache(self, prop, address, size, _):
         self.reads.append(prop)
@@ -328,7 +310,7 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.c.call(self.client, 0, event, 9, packet, 0), 73)
         self.assertEqual(self.clients[-1], (0, event, 9, packet))
 
-    def send(self, level=None, count=1, size=96, prop=REPORT, event=EVENT, pump=True):
+    def send(self, level=None, count=1, size=96, prop=REPORT, event=EVENT):
         packet = 0
         if level is not None:
             self.c.write(DATA, struct.pack("<IB91x", count, level))
@@ -336,13 +318,6 @@ class BatteryTest(unittest.TestCase):
             packet = MESSAGE
         before = self.redraws
         self.dispatch(event, packet)
-        # Render only after returning from CtrlSrv. A later event lets the
-        # client observe the actual paint without fabricating an active flag.
-        pending = self.pending & self.active
-        if pump and pending:
-            for region in sorted(pending):
-                self.render(slot=REGIONS.index(region))
-            self.dispatch(EVENT, 0)
         return self.redraws - before
 
     def test_visibility_and_report_validation(self):
@@ -373,13 +348,13 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.c.files[path], b"R52?")
         self.c.write(0x22A74C, bytes(4))
         self.c.call("battery_tick", 10200)
-        self.assertEqual(self.c.files[path], b"GRAY")
+        self.assertEqual(self.c.files[path], b"TEXT")
         self.c.files[path] = b"R52?"
         self.c.call("battery_tick", 20200)
         self.assertEqual(self.c.files[path], b"R52?", "only one sample per boot")
 
     def test_diagnostic_does_not_create_or_replace_unrelated_files(self):
-        for initial in (None, b"GRAY", b"R52?\n", b"test"):
+        for initial in (None, b"TEXT", b"R52?\n", b"test"):
             with self.subTest(initial=initial):
                 self.setup_camera(OUT)
                 if initial is not None:
@@ -390,21 +365,41 @@ class BatteryTest(unittest.TestCase):
                 self.c.call("battery_tick", 10100)
                 self.assertEqual(self.c.files, before)
 
+    def test_inactive_hud_leaves_diagnostic_pending(self):
+        path = "A:/CFG/BATT.DBG"
+        self.c.files[path] = b"R52?"
+        self.info = 0
+        self.send(73)
+        self.c.call("battery_tick", 100)
+        self.c.call("battery_tick", 10100)
+        self.assertEqual(self.c.files[path], b"R52?")
+        self.assertFalse(self.reads)
+        self.assert_stock()
+
     def test_diagnostic_identifies_fallback_on_selected_card(self):
-        for code in (b"DATA", b"LOW!", b"FIND", b"MONO", b"WAIT", b"ICON", b"REGN"):
+        for code in (b"DATA", b"LOW!", b"FIND", b"ICON", b"HIDE", b"CTRL", b"SIZE", b"SWAP", b"TEXT"):
             with self.subTest(code=code):
-                self.setup_camera(OUT, fail_region=2 if code == b"REGN" else None)
+                self.setup_camera(OUT)
                 self.c.write(0x3DF7E0 + 20, struct.pack("<I", ord("B")))
                 self.c.files.update({"A:/CFG/BATT.DBG": b"R52?", "B:/CFG/BATT.DBG": b"R52?"})
                 if code == b"FIND":
                     self.widgets.pop(BATTERY)
-                if code == b"MONO":
-                    self.c.stub(0xE0B8D3F0, lambda i, *_: argb(i) if i < 3 else 0xFF00FF00)
-                self.send({b"DATA": None, b"LOW!": 8}.get(code, 24), pump=code != b"WAIT")
+                elif code == b"CTRL":
+                    self.fail_create = LABEL
+                elif code == b"SIZE":
+                    self.forced_width = 43
+                elif code == b"SWAP":
+                    self.fail_swap = True
+                self.send({b"DATA": None, b"LOW!": 8}.get(code, 24))
                 if code == b"ICON":
                     self.battery.image = STOCK + 1
                     self.send()
+                elif code == b"HIDE":
+                    self.battery.visible = False
+                    self.send()
                 self.c.call("battery_tick", 100)
+                if code in (b"CTRL", b"SIZE", b"SWAP"):
+                    self.send()  # retain the failure reason during the retry delay
                 self.c.call("battery_tick", 10100)
                 self.assertEqual(self.c.files["B:/CFG/BATT.DBG"], code)
                 self.assertEqual(self.c.files["A:/CFG/BATT.DBG"], b"R52?")
@@ -429,7 +424,8 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.reads, [REPORT, REPORT])
         self.assertEqual(self.requests, [])
         self.info = 0
-        self.assertGreater(self.send(), 0)
+        self.assertEqual(self.send(), 0, "do not repaint an inactive HUD")
+        self.assert_stock()
         self.c.call("battery_tick", 20300)
         self.assertEqual(self.reads, [REPORT, REPORT])
 
@@ -471,35 +467,45 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.c.files[path], b"R52?")
         self.c.call("battery_tick", 10200)
         self.assertEqual(self.reads, [REPORT, REPORT])
-        self.assertEqual(self.c.files[path], b"GRAY")
+        self.assertEqual(self.c.files[path], b"TEXT")
 
-    def test_republished_icon_does_not_start_a_redraw_loop(self):
-        self.send(83)
-        self.assert_display(83)
-        count = self.redraws
-        for _ in range(25):
-            self.battery.image = STOCK
-            self.send(83)
-        self.assertEqual(self.redraws, count)
-        self.assertEqual(self.image_writes, [EMPTY])
-        self.now += 2000000
-        self.send(83)
-        self.assert_display(83)
-        self.assertEqual(self.redraws, count + 1)
-
-    def test_invalid_owned_layer_does_not_reach_the_gui(self):
-        for bad in (0x100000000, 0x200, 0x640000):
-            with self.subTest(handle=bad):
-                original = self.create_region
-                def wrong_handle(*args):
-                    handle = original(*args)
-                    return bad if handle == LAYERS[0] else handle
-                self.create_region = wrong_handle
+    def test_republished_icon_never_overlaps_the_face_or_starts_a_redraw_loop(self):
+        for mode, x, y, center in ((1, 358, 16, PHOTO), (2, 218, 16, MOVIE), (2, 218, 66, BANNER)):
+            with self.subTest(center=center):
                 self.setup_camera(OUT)
-                self.create_region = original
-                self.send(42)
-                self.assert_stock()
-                self.assertFalse(self.image_writes)
+                self.set_camera_mode(mode)
+                self.battery.x, self.battery.y = x, y
+                self.send(83)
+                self.assert_display(83, center)
+                before = self.redraws
+
+                def republish(*args):
+                    # Canon can restore the same bitmap inside the preceding handler.
+                    self.clients.append(args)
+                    self.battery.image = STOCK
+                    return 73
+
+                self.c.stub(0x7B1C20, republish)
+                for _ in range(25):
+                    self.send(83)
+                    if self.battery.image == EMPTY:
+                        self.assert_display(83, center)
+                    else:
+                        self.assert_stock()
+                self.assertLessEqual(self.redraws - before, 1, "avoid a repaint loop")
+                self.now += 2000000
+                self.send(83)
+                self.assert_display(83, center)
+                self.assertLessEqual(self.redraws - before, 2)
+                self.assertEqual(len(self.created), 3)
+
+    def test_republished_bitmap_cannot_be_hidden_after_swap_failure(self):
+        self.send(47)
+        self.assert_display(47)
+        self.battery.image = STOCK
+        self.fail_swap = True
+        self.send()
+        self.assert_stock()
 
     def test_unrelated_call_uses_only_cache(self):
         self.map_request(target=0xE05BAC54)
@@ -546,27 +552,13 @@ class BatteryTest(unittest.TestCase):
                 self.send(level)
                 self.assert_stock()
         self.assertFalse(self.image_writes)
-        digits = {}
         for level in range(11, 101):
             with self.subTest(level=level):
                 self.send(level)
-                pixels = self.assert_display(level)
-                # Compare the white cores, allowing the antialiased edges to
-                # vary with the fill. A blank column separates adjacent digits.
-                ink = digit_ink(pixels)
-                cols = {x for x, _ in ink}
-                starts = sorted(x for x in cols if x-1 not in cols)
-                ends = sorted(x for x in cols if x+1 not in cols)
-                self.assertEqual(len(starts), len(str(level)))
-                self.assertAlmostEqual((min(cols) + max(cols)) / 2, 17.5, delta=1)
-                for digit, a, b in zip(str(level), starts, ends):
-                    self.assertLessEqual(b-a+1, 12)
-                    shape = frozenset((x-a, y) for x, y in ink if a <= x <= b)
-                    self.assertEqual(shape, digits.setdefault(digit, shape))
+                self.assert_display(level)
                 writes = len(self.image_writes)
                 self.assertEqual(self.send(level), 0)
                 self.assertEqual(len(self.image_writes), writes)
-        self.assertEqual(len(set(digits.values())), 10)
         self.send(10)
         self.assert_stock()
         self.send(0)
@@ -581,157 +573,6 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.widgets[0x2A].image, STOCK)
         self.assertEqual(self.widgets[0x40].image, STOCK + 1)
 
-    def assert_outline(self, pixels, terminal):
-        # Both palettes use the same one-pixel white silhouette. Check the
-        # exposed edges, including the steps in each rounded corner.
-        self.assertEqual(len(pixels), WIDTH * HEIGHT)
-        for x in (0, BODY-1):
-            for y in (0, HEIGHT-1):
-                self.assertEqual(pixels[x, y], CLEAR)
-        solid = {point for point, color in pixels.items() if color != CLEAR}
-        for x, y in solid:
-            if any(adjacent not in solid for adjacent in
-                   ((x-1, y), (x+1, y), (x, y-1), (x, y+1))):
-                self.assertEqual(pixels[x, y], WHITE, (x, y))
-        self.assertEqual({y for x, y in solid if x >= BODY}, set(range(7, 15)))
-        for y in range(8, 14):
-            self.assertNotEqual(pixels[35, y], CLEAR, "terminal detached from the body")
-            for x in range(36, 39):
-                self.assertEqual(pixels[x, y], terminal, (x, y))
-            self.assertEqual(pixels[39, y], WHITE)
-
-    def test_rounded_body_gray_terminal_and_antialiasing(self):
-        for level in (11, 24, 50, 77, 88, 100):
-            with self.subTest(level=level):
-                self.send(level)
-                pixels = self.assert_display(level)
-                self.assertEqual(pixels, self.render(slot=3))
-                self.assert_outline(pixels, BLACK if level == 100 else GRAY)
-                self.assertIn(LIGHT, pixels.values(), "expected antialiased edges")
-
-    def test_no_gray_keeps_white_digits_on_black_without_an_underline(self):
-        self.send(32)
-        self.assert_display(32)
-        self.c.stub(0xE0B8D3D0, lambda *_: 17)
-        self.c.stub(0xE0B8D3F0, lambda i, *_: argb(i) if i < 3 else 0xFF00FF00)
-        for level in (32, 78):
-            self.send(None if level == 32 else level)
-            self.assertEqual(self.battery.image, EMPTY)
-            self.assertEqual(self.active, set(LAYERS))
-            pixels = self.render()
-            self.assertEqual(set(pixels.values()), {CLEAR, BLACK, WHITE})
-            self.assert_outline(pixels, BLACK)
-            cols = {x for x, _ in digit_ink(pixels)}
-            self.assertTrue(cols)
-            self.assertAlmostEqual((min(cols) + max(cols)) / 2, 17.5, delta=1)
-            self.assertEqual(sum(x-1 not in cols for x in cols), 2)
-            for y in (19, 20):
-                for x in range(5, BODY-5):
-                    self.assertEqual(pixels[x, y], BLACK, (x, y))
-
-    def test_monochrome_digit_spacing_for_every_charge(self):
-        self.c.stub(0xE0B8D3F0, lambda i, *_: argb(i) if i < 3 else 0xFF00FF00)
-        for level in range(11, 101):
-            self.send(level)
-            pixels = self.render()
-            cols = {x for x, _ in digit_ink(pixels)}
-            self.assertEqual(sum(x-1 not in cols for x in cols), len(str(level)), level)
-            self.assertAlmostEqual((min(cols) + max(cols)) / 2, 17.5, delta=1, msg=level)
-
-    def test_no_black_restores_stock_until_a_usable_palette_returns(self):
-        self.send(32)
-        self.assert_display(32)
-        self.c.stub(0xE0B8D3D0, lambda *_: 17)
-        self.c.stub(0xE0B8D3F0, lambda i, *_: 0xFF00FF00 if i == 2 else argb(i))
-        self.send()
-        self.assert_stock()
-        self.c.stub(0xE0B8D3D0, lambda *_: 18)
-        self.c.stub(0xE0B8D3F0, lambda i, *_: 0xFF7D8082 if i == 3 else argb(i))
-        self.send()
-        self.assert_display(32)
-
-    def test_missing_evf_origin_or_failed_move_keeps_stock(self):
-        self.evf = 1
-        self.c.stub(0xE0B830B0, lambda *_: None)
-        self.send(32)
-        self.assert_stock()
-        self.c.stub(0xE0B830B0, self.layout)
-        self.c.stub(0xE0B93C90, lambda *_: 3)
-        self.send()
-        self.assert_stock()
-        self.assertFalse(self.image_writes)
-        self.c.stub(0xE0B93C90, self.move)
-        self.send()
-        self.assert_display(32)
-
-    def test_linked_region_creation_and_paint_without_synchronous_active_flags(self):
-        self.setup_camera(OUT, linked_regions=True)
-        # Use the LCD origins already recorded by the constructor.
-        self.c.stub(0xE0B93C90, lambda *_: 0)
-        self.send(32, pump=False)
-        self.assertEqual(self.pending, set(LAYERS))
-        self.assertFalse(self.image_writes)
-        pixels = self.render(slot=3)
-        self.send(pump=False)
-        self.assertEqual(self.image_writes, [EMPTY])
-        self.assertEqual(pixels, self.assert_display(32))
-        for region in LAYERS:
-            self.assertEqual(self.c.read(region + 8, 4), bytes(4))
-
-    def test_either_layer_can_confirm_the_first_paint(self):
-        for region in LAYERS:
-            with self.subTest(region=region):
-                self.setup_camera(OUT)
-                self.c.stub(0xE0B93F40, lambda r, *_: self.show(r) if r == region else 3)
-                self.send(32)
-                self.assertEqual(self.active, {region})
-                self.assertEqual(self.battery.image, EMPTY)
-                self.assertEqual(self.image_writes, [EMPTY])
-                self.send(10)
-                self.assert_stock()
-
-    def test_delayed_paint_retains_stock_until_following_event(self):
-        self.send(32, pump=False)
-        self.assertEqual(self.active, set(LAYERS))
-        self.assertEqual(self.battery.image, STOCK)
-        self.now += 1500000
-        self.send(pump=False)
-        self.assertFalse(self.image_writes)
-        pixels = self.render(slot=3)
-        self.assertIn(WHITE, pixels.values())
-        self.assertFalse(self.image_writes)
-        self.send(pump=False)
-        self.assert_display(32)
-        self.assertEqual(self.image_writes, [EMPTY])
-
-    def test_previous_paint_cannot_confirm_a_new_display(self):
-        self.send(61)
-        self.assert_display(61)
-        self.evf = 1
-        self.send(pump=False)
-        self.assertEqual(self.battery.image, STOCK)
-        self.send(pump=False)
-        self.assertEqual(self.battery.image, STOCK)
-        self.render(slot=2)
-        self.send(pump=False)
-        self.assert_display(61)
-
-    def test_absent_paint_retries_without_ever_blanking_stock(self):
-        self.send(52, pump=False)
-        before = len(self.refreshes)
-        self.assertGreater(before, 0)
-        self.now += 1999999
-        self.send(pump=False)
-        self.assertEqual(len(self.refreshes), before)
-        self.assertFalse(self.image_writes)
-        self.now += 1
-        self.send(pump=False)
-        self.assertGreater(len(self.refreshes), before)
-        self.assertEqual(self.battery.image, STOCK)
-        self.assertFalse(self.image_writes)
-        self.send()
-        self.assert_display(52)
-
     def test_missing_startup_widget_is_located_after_two_seconds(self):
         self.widgets.pop(BATTERY)
         self.send(35)
@@ -744,40 +585,137 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_display(35)
 
-    def test_refresh_from_three_digits_to_two_erases_old_strokes(self):
-        self.send(100)
-        old = self.assert_display(100)
-        self.refreshes.clear()
-        self.assertGreater(self.send(99), 0)
-        full = self.assert_display(99)
-        self.assertNotEqual(old, full)
-        for slot in (2, 3):
-            composite = old.copy()
-            for region, rect in self.refreshes:
-                if region == REGIONS[slot]:
-                    composite.update(self.render(rect, slot))
-            self.assertEqual(composite, full, f"stale pixels on layer {slot - 2}")
-
-    def test_partial_paint_matches_full_raster(self):
-        for level in (100, 83, 24, 11):
+    def test_single_label_is_reused_and_recentered(self):
+        for level in (100, 99, 11, 83, 18, 100):
             self.send(level)
-            full = self.assert_display(level)
-            for rect in [(15, 3, 14, 8), (35, 6, 5, 10), (39, 21, 1, 1), (-4, -8, 22, 27),
-                         (31, 17, 42, 21), (WIDTH, 0, 8, 8), (0, 0, 0, 12)]:
-                with self.subTest(level=level, rect=rect):
-                    x, y, w, h = rect
-                    expected = {(i, j): color for (i, j), color in full.items()
-                                if x <= i < x+w and y <= j < y+h}
-                    self.assertEqual(self.render(rect), expected)
+            self.assert_display(level)
+            self.assertEqual(len(self.created), 3)
+            self.assertEqual(self.widgets[LABEL].w, sum(6 if c == "1" else 10 for c in str(level)))
 
-    def test_both_layers_follow_display_and_return_to_rear_origin(self):
+    def test_native_frame_is_hollow_with_a_solid_left_terminal(self):
+        self.send(24)
+        self.assert_display(24)
+        for item, fill in ((FRAME, 0), (CAP, 1)):
+            widget = self.widgets[item]
+            self.assertEqual(widget.kind, 10)
+            self.assertEqual(widget.style[0x030C0900], struct.pack("<I", fill))
+            self.assertEqual(widget.style[0xD00], struct.pack("<I", 1))
+            self.assertEqual(widget.style[0xB00], struct.pack("<I", 2))
+            for edge in (0xF00, 0x1000, 0x1100, 0x1200):
+                self.assertEqual(widget.style[edge], WHITE)
+        frame, cap = self.widgets[FRAME], self.widgets[CAP]
+        self.assertEqual((frame.w, frame.h), (46, 34))
+        self.assertEqual((cap.w, cap.h), (4, 10))
+        self.assertEqual(cap.x + cap.w, frame.x + 1)
+
+    def test_failed_native_show_restores_the_stock_image(self):
+        def ignore_label(window, item, on, extra):
+            if not on or item != LABEL:
+                self.show(window, item, on, extra)
+
+        self.c.stub(0xE064DE10, ignore_label)
+        self.send(52)
+        self.assert_stock()
+        self.assertEqual(self.image_writes, [EMPTY, STOCK])
+
+    def test_diagnostic_distinguishes_complete_row_style_from_defaults(self):
+        path = "A:/CFG/BATT.DBG"
+        for missing in (None, 0x1500, 0x800):
+            with self.subTest(missing=missing):
+                self.setup_camera(OUT)
+                self.c.files[path] = b"R52?"
+                self.widgets[COUNT].style = {k: v for k, v in COUNTER_STYLE.items() if k != missing}
+                self.send(42)
+                self.send(42)
+                self.c.call("battery_tick", 100)
+                self.c.call("battery_tick", 10100)
+                self.assertEqual(self.c.files[path], b"ROW1" if missing is None else b"TEXT")
+
+    def test_movie_uses_visible_native_clock_when_shot_count_is_hidden(self):
+        self.set_camera_mode(2)
+        self.widgets[COUNT].visible = False
+        self.battery.x = 218
+        clock = self.widget(0x31, 14, 96, 16, text="06:00:00", style=COUNTER_STYLE.copy())
+        self.send(53)
+        self.assert_display(53, MOVIE, style=COUNTER_STYLE)
+        self.assertEqual(clock.text, "06:00:00")
+        clock.text = "REC"
+        self.send(52)
+        self.assert_display(52, MOVIE)
+
+    def test_do_not_copy_unrelated_or_ambiguous_time_captions(self):
+        for case in ("hidden", "malformed", "off_row", "right", "ambiguous"):
+            with self.subTest(case=case):
+                self.setup_camera(OUT)
+                self.set_camera_mode(2)
+                self.widgets[COUNT].visible = False
+                self.battery.x = 218
+                self.widget(0x31, 14, 280 if case == "right" else 96,
+                            65 if case == "off_row" else 16, visible=case != "hidden",
+                            text="06:00:0A" if case == "malformed" else "06:00:00",
+                            style=COUNTER_STYLE.copy())
+                if case == "ambiguous":
+                    self.widget(0x32, 14, 102, 16, text="00:10:20", style=COUNTER_STYLE.copy())
+                self.send(66)
+                self.assert_display(66, MOVIE)
+
+    def test_visible_counter_supplies_native_caption_style_only(self):
+        counter = self.widgets[COUNT]
+        counter.style = {**COUNTER_STYLE, 0x2000: struct.pack("<Q", DATA)}
+        counter.text = "[9999]"
+        self.send(24)
+        self.assert_display(24, style=COUNTER_STYLE)
+        self.assertNotIn(0x2000, self.widgets[LABEL].style)
+        self.assertEqual(counter.text, "[9999]")
+
+    def test_counter_style_reverts_when_hidden_or_not_a_caption(self):
+        self.widgets[COUNT].style = COUNTER_STYLE.copy()
+        self.send(85)
+        self.assert_display(85, style=COUNTER_STYLE)
+        for level, kind, visible in ((84, 14, False), (83, 1, True)):
+            with self.subTest(kind=kind, visible=visible):
+                self.widget(COUNT, kind, 96, 16, visible=visible, style=COUNTER_STYLE.copy())
+                self.send(level)
+                self.assert_display(level)
+
+    def test_wrong_length_falls_back_only_for_the_invalid_counter_property(self):
+        for level, (key, raw) in enumerate(COUNTER_STYLE.items(), start=81):
+            with self.subTest(key=hex(key)):
+                malformed = raw.ljust(4, b"\x00") if len(raw) == 1 else raw[:1]
+                self.widgets[COUNT].style = {**COUNTER_STYLE, key: malformed}
+                self.send(level)
+                self.assert_display(level, style={**COUNTER_STYLE, key: DEFAULT_STYLE[key]})
+
+    def test_native_controls_follow_the_window_on_both_displays(self):
         self.send(83)
-        rear = self.assert_display(83)
+        self.assert_display(83)
         for self.evf in (1, 0):
-            self.send()
-            self.assertEqual(self.assert_display(83), rear)
-            self.assertEqual(self.render(slot=3), rear)
+            self.settle_layout()
+            self.assert_display(83)
             self.assertEqual(self.send(83), 0)
+            self.assertEqual(len(self.created), 3)
+
+    def test_unsupported_width_restores_stock_until_a_new_measurement(self):
+        for width in (0, 43):
+            with self.subTest(width=width):
+                self.setup_camera(OUT)
+                self.forced_width = 42
+                self.send(93)
+                self.assert_display(93)
+                self.forced_width = width
+                self.send(100)
+                self.assert_stock()
+                self.forced_width = None
+                self.now += 2100000
+                self.send(99)
+                self.assert_display(99)
+
+    def test_caption_error_does_not_leave_stale_charge(self):
+        self.send(100)
+        self.assert_display(100)
+        self.fail_caption = True
+        self.send(99)
+        self.assert_stock()
 
     def test_missing_or_ambiguous_battery_keeps_stock_icons(self):
         self.widget(0xF0, 1, 358, 16, image=STOCK)
@@ -826,13 +764,17 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_display(55)
 
-    def test_warning_between_paint_and_confirmation_is_preserved(self):
-        self.send(48, pump=False)
-        self.render(slot=2)
-        self.battery.image = STOCK + 1
-        self.send()
+    def test_warning_between_blank_and_readback_is_preserved(self):
+        def replace_with_warning(*args):
+            result = self.set_prop(*args)
+            if self.battery.image == EMPTY:
+                self.battery.image = STOCK + 1
+            return result
+
+        self.c.stub(0xE0B85A80, replace_with_warning)
+        self.send(48)
         self.assert_stock(STOCK + 1)
-        self.assertFalse(self.image_writes)
+        self.assertEqual(self.image_writes, [EMPTY])
 
     def test_system_icon_change_while_numeric_face_is_hidden(self):
         for i, reason in enumerate(("menu", "info", "low battery")):
@@ -907,12 +849,35 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_display(81)
 
+    def test_native_repaint_can_hide_our_controls_without_changing_level(self):
+        self.send(64)
+        for item in PARTS:
+            with self.subTest(item=item):
+                self.widgets[item].visible = False
+                self.send()
+                self.assert_display(64)
+                self.assertEqual(len(self.created), 3)
+
+    def test_same_window_returns_after_menu_detaches_the_hud(self):
+        self.send(64)
+        self.c.write(0x26A530, struct.pack("<Q", WINDOW + 0x4000))
+        self.send()
+        self.assert_stock()
+        for detached in (17, 0):
+            self.c.write(0x1054D8, struct.pack("<Q", detached))
+            self.assertEqual(self.send(), 0)
+        self.c.write(0x26A530, bytes(8))
+        self.c.write(0x1054D8, struct.pack("<Q", WINDOW))
+        self.send()
+        self.assert_display(64)
+        self.assertEqual(len(self.created), 3)
+
     def test_detached_region_does_not_receive_gui_calls(self):
         self.send(37)
         self.assert_display(37)
         self.c.write(WINDOW + 8, struct.pack("<Q", 17))
-        self.send(36)
-        self.assertFalse(self.active, "external layers outlive the HUD region")
+        self.assertEqual(self.send(36), 0)
+        self.assert_display(37)
         self.c.write(WINDOW + 8, struct.pack("<Q", REGION))
         self.send()
         self.assert_display(36)
@@ -935,8 +900,7 @@ class BatteryTest(unittest.TestCase):
         # Destruction can be followed by a different or recycled window address.
         for window in (WINDOW + 0x1000, WINDOW + 0x1000):
             self.mount(17)
-            self.send()
-            self.assertFalse(self.active)
+            self.assertEqual(self.send(), 0)
             self.mount(window)
             self.send()
             self.assert_display(80)
@@ -945,7 +909,7 @@ class BatteryTest(unittest.TestCase):
             self.send(80)
             self.assert_display(80)
 
-    def test_new_window_without_a_match_hides_old_regions(self):
+    def test_new_window_without_a_match_preserves_stock(self):
         self.send(53)
         self.assert_display(53)
         self.mount(WINDOW + 0x1000)
@@ -964,52 +928,42 @@ class BatteryTest(unittest.TestCase):
         self.now += 2100000
         self.send()
 
-    def assert_movie_display(self, x, y):
-        self.assertTrue(self.battery.visible)
-        self.assertEqual(self.battery.image, EMPTY)
-        self.assertEqual(self.active, set(LAYERS))
-        dx, dy = EVF_ORIGIN if self.evf else (152, 30)
-        self.assertEqual({self.positions[r] for r in LAYERS}, {(x + dx, y + dy)})
-        pixels = self.render()
-        self.assertTrue(digit_ink(pixels))
-        self.assertEqual(pixels, self.render(slot=3))
-
     def test_movie_boot_and_native_visibility_without_photo_info(self):
         self.set_camera_mode(2)
         self.info = 0
-        self.battery.x = 314
+        self.battery.x = 218
         self.send(62)
-        self.assert_movie_display(316, 21)
+        self.assert_display(62, MOVIE)
         self.battery.visible = False
         self.send()
         self.assert_stock()
         self.assertFalse(self.battery.visible)
         self.battery.visible = True
         self.settle_layout()
-        self.assert_movie_display(316, 21)
+        self.assert_display(62, MOVIE)
         self.c.write(REGION + 8, bytes(4))
         self.send()
         self.assert_stock()
         self.c.write(REGION + 8, struct.pack("<I", 1))
         self.settle_layout()
-        self.assert_movie_display(316, 21)
+        self.assert_display(62, MOVIE)
 
     def test_movie_repositions_same_widget_on_mode_slot_and_evf_changes(self):
         self.send(53)
         self.assert_display(53)
         self.set_camera_mode(2)
-        self.battery.x = 314
+        self.battery.x = 218
         self.settle_layout()
-        self.assert_movie_display(316, 21)
+        self.assert_display(53, MOVIE)
         self.assertEqual(self.image_writes, [EMPTY, STOCK, EMPTY])
         # The no-card warning moves this same widget to the second row.
         self.battery.x, self.battery.y = 218, 66
         self.settle_layout()
-        self.assert_movie_display(220, 71)
+        self.assert_display(53, BANNER)
         self.assertEqual(self.image_writes, [EMPTY, STOCK, EMPTY, STOCK, EMPTY])
         for self.evf in (1, 0):
             self.settle_layout()
-            self.assert_movie_display(220, 71)
+            self.assert_display(53, BANNER)
         self.set_camera_mode(1)
         self.battery.x, self.battery.y = 358, 16
         self.settle_layout()
@@ -1017,13 +971,14 @@ class BatteryTest(unittest.TestCase):
 
     def test_movie_and_photo_widgets_share_one_window(self):
         photo = self.battery
-        movie = self.widget(0x57, 1, 314, 16, image=STOCK, visible=False)
+        movie = self.widget(0x57, 1, 218, 16, image=STOCK, visible=False)
 
         def set_slot_image(*args):
             # The setter may restore the old hidden widget before blanking the new one.
             item = self.arg(4)
-            self.assertIn(item, (BATTERY, 0x57))
-            self.battery = self.widgets[item]
+            if item not in PARTS:
+                self.assertIn(item, (BATTERY, 0x57))
+                self.battery = self.widgets[item]
             return self.set_prop(*args)
 
         self.c.stub(0xE0B85A80, set_slot_image)
@@ -1033,7 +988,7 @@ class BatteryTest(unittest.TestCase):
         self.set_camera_mode(2)
         self.settle_layout()
         self.assertEqual((photo.image, movie.image), (STOCK, EMPTY))
-        self.assert_movie_display(316, 21)
+        self.assert_display(48, MOVIE)
         photo.visible, movie.visible = True, False
         self.set_camera_mode(1)
         self.settle_layout()
@@ -1042,7 +997,8 @@ class BatteryTest(unittest.TestCase):
 
     def test_movie_rejects_matching_bitmaps_outside_the_battery_slots(self):
         self.set_camera_mode(2)
-        for x, y in ((540, 16), (314, 140), (218, 240)):
+        # x=314 is the old movie guess, inside the IS indicators on the camera.
+        for x, y in ((540, 16), (314, 16), (358, 16), (218, 42), (314, 140), (218, 240)):
             with self.subTest(x=x, y=y):
                 self.battery.x, self.battery.y = x, y
                 self.now += 2100000
@@ -1050,15 +1006,30 @@ class BatteryTest(unittest.TestCase):
                 self.assert_stock()
                 self.assertFalse(self.image_writes)
 
+    def test_slot_boundaries_exclude_neighbouring_icons(self):
+        for mode, x1, x2, y1, y2, center in ((1, 352, 364, 10, 25, PHOTO),
+                                             (2, 206, 226, 10, 25, MOVIE),
+                                             (2, 206, 226, 58, 76, BANNER)):
+            self.set_camera_mode(mode)
+            for x, y in ((x1, y1), (x2, y2), (x1-1, y1), (x2+1, y2), (x1, y1-1), (x2, y2+1)):
+                with self.subTest(mode=mode, x=x, y=y):
+                    self.mount(WINDOW if self.window != WINDOW else WINDOW + 0x1000)
+                    self.battery.x, self.battery.y = x, y
+                    self.send(72)
+                    if x1 <= x <= x2 and y1 <= y <= y2:
+                        self.assert_display(72, center)
+                    else:
+                        self.assert_stock()
+
     def test_movie_preserves_low_charge_and_replacement_warning(self):
         self.set_camera_mode(2)
         self.battery.x, self.battery.y = 218, 66
         self.send(41)
-        self.assert_movie_display(220, 71)
+        self.assert_display(41, BANNER)
         self.send(10)
         self.assert_stock()
         self.send(40)
-        self.assert_movie_display(220, 71)
+        self.assert_display(40, BANNER)
         warning = STOCK + 2
         self.bitmaps[warning] = (BITMAP + 0x200, 38)
         self.battery.image = warning
@@ -1088,15 +1059,13 @@ class BatteryTest(unittest.TestCase):
 
     def test_movie_recording_uses_notifications_while_background_work_is_paused(self):
         self.set_camera_mode(2)
-        self.battery.x = 314
+        self.battery.x = 218
         self.info = 0
         self.send(73)
         self.c.stub(0xE0B2F800, lambda *_: 1)
         self.c.tick()
         self.send(72)
-        self.assert_movie_display(316, 21)
-        self.assertEqual(self.render(), {pt: CLEAR + PALETTE.index(c)
-                                        for pt, c in render_battery(OUT, 72).items()})
+        self.assert_display(72, MOVIE)
         self.assertFalse(self.reads)
         self.assertFalse(self.requests)
 
@@ -1110,10 +1079,23 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_display(24)
 
-    def test_allocation_failure_preserves_original_client(self):
-        for slot in (2, 3):
-            with self.subTest(slot=slot):
-                self.setup_camera(OUT, fail_region=slot)
+    def test_occupied_id_is_not_adopted(self):
+        for item, kind in PARTS.items():
+            with self.subTest(item=item):
+                self.setup_camera(OUT)
+                foreign = self.widget(item, kind, 123, 45)
+                self.send(53)
+                self.send(51)
+                self.assert_stock()
+                self.assertFalse(self.image_writes)
+                self.assertTrue(foreign.visible)
+                self.assertEqual((foreign.x, foreign.y), (123, 45))
+
+    def test_partial_creation_failure_preserves_original_client_and_icon(self):
+        for item in PARTS:
+            with self.subTest(item=item):
+                self.setup_camera(OUT)
+                self.fail_create = item
                 self.send(53)
                 self.send(51)
                 self.assert_stock()
