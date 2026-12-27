@@ -24,7 +24,7 @@ PHOTO, MOVIE, BANNER = (376, 32), (240, 32), (240, 76)
 WHITE = struct.pack("<I", 0x40000001)
 DEFAULT_STYLE = {
     0x300: struct.pack("<I", 0), 0x400: struct.pack("<I", 0), 0xE00: struct.pack("<I", 1),
-    0x1500: b"\xfe", 0x800: WHITE, 0xF00: WHITE,
+    0x1500: b"\xfe", 0x800: struct.pack("<I", 0x50000001), 0xF00: struct.pack("<I", 0x50000001),
 }
 # Give each scalar a distinct value so a swapped key or a default is detectable.
 COUNTER_STYLE = {
@@ -65,6 +65,7 @@ class BatteryTest(unittest.TestCase):
         self.next_ptr = 0x700000
         self.fail_create, self.fail_caption, self.redraws = None, False, 0
         self.fail_swap = False
+        self.text_getter, self.caption_calls = True, []
         self.c.write(0x232EC0, struct.pack("<Q", 0x6B0000))
         self.c.write(0x6B0960, struct.pack("<I", 1))
         self.c.write(0x3DF7E4, struct.pack("<I", 1))
@@ -87,6 +88,7 @@ class BatteryTest(unittest.TestCase):
             0xE0B857D0: self.position, 0xE0B90650: self.bitmap, 0xE0BD1600: self.bitmap_size,
             0xE0B8D3D0: lambda *_: 23,
             0xE0B8D3F0: lambda i, *_: 0xFF000000 if i == 2 else 0xFFFFFFFF,
+            0xE064D8D0: self.set_caption,
             0xE07706B0: self.measure, 0xE0B858D0: self.resize,
             0xE0B856A0: self.move, 0xE064DE10: self.show, 0xE0B85E60: self.repaint,
         }.items():
@@ -185,7 +187,9 @@ class BatteryTest(unittest.TestCase):
         if key == 1:
             raw = struct.pack("<I", widget.visible)
         elif key == 11 and widget.kind == 14 and widget.text:
-            raw = widget.text.encode("ascii") + b"\x00"
+            if self.arg(4) == LABEL and not self.text_getter:
+                return 0x19
+            raw = widget.text.encode("utf-8") + b"\x00"
         elif key == IMAGE and widget.kind == 1:
             if widget.image == EMPTY and self.fail_blank_readback:
                 return 0x19
@@ -216,19 +220,25 @@ class BatteryTest(unittest.TestCase):
             self.battery.image = token
             return 0
         widget = self.owned(window, item)
-        if widget.kind == 14 and key == 11:
-            if self.fail_caption:
-                return 0x19
-            self.assertRegex(raw, rb"^(?:100|[1-9]?[0-9])\x00\Z")
-            widget.text = raw[:-1].decode("ascii")
-        else:
-            widget.style[key] = raw
+        self.assertNotEqual(key, 11, "short captions must use the native UTF-8 setter")
+        widget.style[key] = raw
         return 0
+
+    def set_caption(self, window, item, address, _):
+        widget = self.owned(window, item)
+        self.assertEqual((item, widget.kind, widget.visible), (LABEL, 14, False))
+        text = self.c.read(address, 5).split(b"\0", 1)[0].decode("ascii")
+        self.assertRegex(text, r"^(?:100|[1-9][0-9]|8888)$")
+        self.caption_calls.append(text)
+        if not self.fail_caption:
+            widget.text = text
+        return 0  # A native setter is allowed to silently keep the previous caption.
 
     def measure(self, window, item, *_):
         widget = self.owned(window, item)
         self.assertEqual(widget.kind, 14)
-        self.assertTrue(widget.text)
+        if not widget.text:
+            return 0
         self.measured.add(widget.text)
         # Deliberately vary the width even for values of the same length.
         if self.forced_width is not None:
@@ -272,14 +282,17 @@ class BatteryTest(unittest.TestCase):
                          DEFAULT_STYLE if style is None else style)
         self.assertTrue(0 < text.w <= 42)
         x, y = center
+        self.assertEqual((frame.w, frame.h), (max(40, text.w + 4), 30))
         self.assertAlmostEqual(frame.x + frame.w / 2, x, delta=0.5)
         self.assertEqual(frame.y + frame.h / 2, y)
+        self.assertGreaterEqual(text.x - frame.x, 2)
+        self.assertGreaterEqual(frame.x + frame.w - (text.x + text.w), 2)
         self.assertAlmostEqual(text.x + text.w / 2, x, delta=0.5)
         # FW132 renders native glyphs two pixels below the box center.
+        self.assertEqual(text.h, 32)
         self.assertEqual(text.y + text.h / 2 + 2, y)
-        self.assertLess(cap.x, frame.x)
-        self.assertGreaterEqual(cap.x + cap.w, frame.x)
-        self.assertLess(cap.h, frame.h)
+        self.assertEqual((cap.w, cap.h), (4, 8))
+        self.assertEqual(cap.x + cap.w, frame.x + 1)
         self.assertEqual(cap.y + cap.h / 2, y)
         # Stay between the time counter and the next native icon.
         left, right = (348, 401) if center == PHOTO else (211, 270)
@@ -600,13 +613,21 @@ class BatteryTest(unittest.TestCase):
             self.assertEqual(widget.kind, 10)
             self.assertEqual(widget.style[0x030C0900], struct.pack("<I", fill))
             self.assertEqual(widget.style[0xD00], struct.pack("<I", 1))
-            self.assertEqual(widget.style[0xB00], struct.pack("<I", 2))
-            for edge in (0xF00, 0x1000, 0x1100, 0x1200):
-                self.assertEqual(widget.style[edge], WHITE)
-        frame, cap = self.widgets[FRAME], self.widgets[CAP]
-        self.assertEqual((frame.w, frame.h), (46, 34))
-        self.assertEqual((cap.w, cap.h), (4, 10))
-        self.assertEqual(cap.x + cap.w, frame.x + 1)
+            self.assertEqual(widget.style[0xB00], struct.pack("<I", 1))
+            self.assertEqual(widget.style[0xE00], struct.pack("<I", 0))
+            self.assertEqual(widget.style[0xF00], WHITE)
+            for key, token in ((0x1000, 0x40000002), (0x1100, 0x40000017), (0x1200, 0x40000017)):
+                expected = WHITE if item == CAP else struct.pack("<I", token)
+                self.assertEqual(widget.style[key], expected)
+        # The widest allowed label keeps two pixels clear on each side.
+        self.forced_width = 42
+        self.send(100)
+        self.assert_display(100)
+        self.assertEqual((self.widgets[LABEL].w, self.widgets[FRAME].w), (42, 46))
+        self.forced_width = None
+        self.send(99)
+        self.assert_display(99)
+        self.assertEqual(self.widgets[FRAME].w, 40)
 
     def test_failed_native_show_restores_the_stock_image(self):
         def ignore_label(window, item, on, extra):
@@ -709,6 +730,98 @@ class BatteryTest(unittest.TestCase):
                 self.now += 2100000
                 self.send(99)
                 self.assert_display(99)
+
+    def test_native_caption_at_observed_level_uses_only_utf8_helper(self):
+        for mode, x, center in ((1, 358, PHOTO), (2, 218, MOVIE)):
+            with self.subTest(center=center):
+                self.setup_camera(OUT)
+                self.set_camera_mode(mode)
+                self.battery.x = x
+                for value in (49, 100, 49):
+                    self.send(value)
+                    self.assert_display(value, center)
+                self.assertEqual(self.caption_calls, ["49", "100", "49"])
+
+    def test_nonzero_placeholder_width_is_not_a_successful_write(self):
+        path = "A:/CFG/BATT.DBG"
+        self.c.files[path] = b"R52?"
+
+        def keep_default(window, item, *_):
+            self.owned(window, item).text = "仮"
+            return 0
+
+        self.c.stub(0xE064D8D0, keep_default)
+        self.send(49)
+        self.assert_stock()
+        self.assertFalse(self.image_writes)
+        self.c.call("battery_tick", 100)
+        self.send()
+        self.c.call("battery_tick", 10100)
+        self.assertEqual(self.c.files[path], b"CHAR")
+        self.c.stub(0xE064D8D0, self.set_caption)
+        self.now += 2000000
+        self.send(49)
+        self.assert_display(49)
+
+    def test_caption_revalidated_on_show_and_later_events(self):
+        def reset_on_show(window, item, on, arg):
+            self.show(window, item, on, arg)
+            if item == LABEL and on:
+                self.widgets[item].text = "仮"
+
+        self.c.stub(0xE064DE10, reset_on_show)
+        self.send(49)
+        self.assert_stock()
+        self.c.stub(0xE064DE10, self.show)
+        self.now += 2000000
+        self.send(49)
+        self.assert_display(49)
+        self.widgets[LABEL].text = "仮"
+        self.send()
+        self.assert_display(49)
+
+    def test_no_getter_checks_width_with_an_invisible_caption(self):
+        self.text_getter = False
+        self.send(49)
+        self.assertEqual(self.caption_calls, ["49", "8888", "49"])
+        self.assert_display(49)
+        self.send(100)
+        self.assert_display(100)
+        self.fail_caption = True
+        self.send(48)
+        self.assert_stock()
+
+    def test_previous_narrow_label_does_not_clip_the_next_measurement(self):
+        def capped_measure(window, item, *args):
+            return min(self.measure(window, item, *args), self.widgets[item].w)
+
+        self.c.stub(0xE07706B0, capped_measure)
+        self.text_getter = False
+        for value, width in ((11, 12), (49, 20), (100, 26)):
+            self.send(value)
+            self.assert_display(value)
+            self.assertEqual(self.widgets[LABEL].w, width)
+
+    def test_no_getter_rejects_a_fixed_placeholder_width(self):
+        self.text_getter = False
+        self.forced_width = 24
+        self.send(49)
+        self.assert_stock()
+        self.assertFalse(self.image_writes)
+
+    def test_caption_readback_rejects_short_and_trailing_bytes(self):
+        for invalid in ("4", "49%", "490", "50", "假"):
+            with self.subTest(invalid=invalid):
+                self.setup_camera(OUT)
+
+                def unexpected(window, item, *_):
+                    self.owned(window, item).text = invalid
+                    return 0
+
+                self.c.stub(0xE064D8D0, unexpected)
+                self.send(49)
+                self.assert_stock()
+                self.assertFalse(self.image_writes)
 
     def test_caption_error_does_not_leave_stale_charge(self):
         self.send(100)

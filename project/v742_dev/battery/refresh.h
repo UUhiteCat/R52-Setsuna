@@ -2,7 +2,7 @@
  * sequence number to CtrlSrv. Never keep a firmware-owned data pointer. */
 enum BatteryStatus {
     OFF, NO_REPORT, LOW_CHARGE, NO_MATCH, SYSTEM_ICON, HIDDEN,
-    CONTROL_FAILED, NO_SPACE, WRITE_FAILED, NATIVE_TEXT, ROW_STYLE
+    CONTROL_FAILED, NO_SPACE, WRITE_FAILED, NATIVE_TEXT, ROW_STYLE, BAD_TEXT
 };
 static uint32_t report_status, report_sample;
 
@@ -16,7 +16,7 @@ static __attribute__((noinline)) void diagnose(unsigned status)
     extern int photo_card_save(const char *, const void *, uint32_t);
     static const char codes[][4] = {
         "OFF ", "DATA", "LOW!", "FIND", "ICON", "HIDE",
-        "CTRL", "SIZE", "SWAP", "TEXT", "ROW1"
+        "CTRL", "SIZE", "SWAP", "TEXT", "ROW1", "CHAR"
     };
     static unsigned checked;
     if (checked)
