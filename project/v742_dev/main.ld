@@ -19,14 +19,16 @@ SECTIONS {
        release-observation page. All three reservations are checked at link. */
     .ui 0x7b3a80 : {
         sound.o(.text* .rodata*) menu.o(.text* .rodata*)
-        battery.o(.text.battery_tick .text.word)
+        battery.o(.text.battery_tick .text.word .text.shell .text.diagnose .text.percentage)
     }
     ASSERT(. <= 0x7b49d0, "burst state overlap")
     .menu_state 0x3bdc60 (NOLOAD) : { menu.o(.bss*) battery.o(.bss*) }
     ASSERT(. <= 0x3bdfc0, "DGO code overlap")
     /* The three 256-byte V7.2 trampolines end at 0x3dfb00.
        link.py also verifies the complete unused tail before writing. */
-    .battery_draw 0x3dfb00 : { battery.o(.text.draw .rodata.draw.inset .rodata.battery_tick.query) }
+    .battery_draw 0x3dfb00 : {
+        battery.o(.text.draw .text.position .text.display .rodata.shell.inset)
+    }
     ASSERT(. <= 0x3e0000, "photo shadow page overlap")
     .battery 0x3c6000 : { battery.o(.text* .rodata* .data* .bss*) }
     ASSERT(. <= 0x3c7000, "DGO continuous page overlap")

@@ -49,26 +49,33 @@ static int valid(uintptr_t handle)
     return handle > 0x19 && !(handle & 1);
 }
 
+static int object(uintptr_t p)
+{
+    return p >= 0x10000 && p <= 0x5ffff000 && !(p & 3);
+}
+
 static uintptr_t live_region(uintptr_t window)
 {
-    if (!valid(window) || READ(window, uintptr_t) != 0xe2cc5b50)
+    if (!object(window) || READ(window, uintptr_t) != 0xe2cc5b50)
         return 0;
     uintptr_t region = READ(window + 8, uintptr_t);
-    if (!valid(region) || READ(region, uintptr_t) != 0xe2cf69e8)
+    if (!object(region) || READ(region, uintptr_t) != 0xe2cf69e8)
         return 0;
     return region;
 }
 
-static int shooting(uintptr_t region)
+static int shooting(uintptr_t region, unsigned mode)
 {
-    if (!region || !READ(region + 8, uint32_t) ||
+    if ((mode != 1 && mode != 2) || !region || !READ(region + 8, uint32_t) ||
         valid(READ(0x26a530, uintptr_t)) || valid(READ(0x26a600, uintptr_t)) ||
         valid(READ(0x26b7c0, uintptr_t)))
         return 0;
-    if (!FN(0xe06f5c60, uint32_t (*)(uint32_t))(1)) {
+    /* Group 1 controls the still shot counter. In movie mode use the
+     * live HUD and the visibility of the movie battery widget itself. */
+    if (mode == 1 && !FN(0xe06f5c60, uint32_t (*)(uint32_t))(1)) {
         const volatile uint32_t *temporary =
             FN(0xe07b7cd0, const volatile uint32_t *(*)(uint32_t))(9);
-        if (!temporary || !*temporary)
+        if (!object((uintptr_t)temporary) || !*temporary)
             return 0;
     }
     return 1;
@@ -81,7 +88,7 @@ static void update(const Property *property)
     uint64_t now = FN(0xe139d440, uint64_t (*)(void))();
     uint32_t sample = __atomic_load_n(&report_sample, __ATOMIC_ACQUIRE);
     static uint32_t consumed;
-    if (property && property->id == BATTERY_REPORT) {
+    if (object((uintptr_t)property) && property->id == BATTERY_REPORT) {
         hud.level = percentage(property);
         hud.last_report = now;
     } else if (sample != consumed) {
@@ -96,10 +103,13 @@ static void update(const Property *property)
     consumed = sample;
     uintptr_t window = READ(0x1054d8, uintptr_t);
     uintptr_t region = live_region(window);
-    unsigned live = shooting(region);
+    /* FW132 movie-select cache, shared with waku_message.c. */
+    uintptr_t gui = READ(0x232ec0, uintptr_t);
+    unsigned mode = object(gui) ? READ(gui + 0x960, uint32_t) : 0;
+    unsigned live = shooting(region, mode);
     unsigned status = OFF;
     if (region || window != face.owner)
-        status = sync_icon(region ? window : 0, live, now);
+        status = sync_icon(region ? window : 0, live, mode, now);
     else
         hide();
     __atomic_store_n(&report_status, live ? status : OFF, __ATOMIC_RELEASE);
@@ -118,7 +128,12 @@ static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *
 uint64_t battery_install(Client previous, void *ctx)
 {
     hud.previous = previous;
-    for (int i = 0; i < 2; ++i)
-        layers[i] = battery_region_create(LCD_X, LCD_Y, WIDTH, HEIGHT, draw, NULL, i);
+    for (int i = 0; i < 2; ++i) {
+        void *r = battery_region_create(LCD_X, LCD_Y, WIDTH, HEIGHT, draw, NULL, i);
+        uintptr_t p = (uintptr_t)r;
+        if (object(p) && READ(p, uintptr_t) == 0xe2cf69e8 &&
+            READ(p + 0x28, uintptr_t) == (uintptr_t)draw && READ(p + 0x38, unsigned) == (unsigned)i)
+            layers[i] = r;
+    }
     return FN(0xe0b81050, uint64_t (*)(Client, void *))(event, ctx);
 }

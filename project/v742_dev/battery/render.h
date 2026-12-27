@@ -7,8 +7,8 @@ typedef struct { int left, top, right, bottom; } Clip;
 extern void *battery_region_create(int, int, int, int, Paint, void *, int);
 extern void battery_clip_fill(void *, int, int, int, int, uint32_t, const Clip *);
 enum {
-    CLEAR = 0x40000000, BODY = 44, WIDTH = 48, HEIGHT = 24,
-    LCD_X = 508, LCD_Y = 50, SLOT_X = 356, SLOT_Y = 20
+    CLEAR = 0x40000000, BODY = 36, WIDTH = 40, HEIGHT = 22,
+    SLOT_X = 356, SLOT_Y = 21, LCD_X = 152 + SLOT_X, LCD_Y = 30 + SLOT_Y
 };
 static void *layers[2];
 static uint32_t snapshot, activation, painted;
@@ -47,9 +47,29 @@ static unsigned shades(void)
     }
     cached = palette + 1;
     /* A palette without a usable midtone still supports white on black.
-     * Index 1 in the gray slot selects the monochrome charge gauge. */
+     * Index 1 in the gray slot selects a solid black interior. */
     colors = black ? black << 8 | (gray ? gray : 1) << 16 | light << 24 : 0;
     return colors;
+}
+
+/* The end cap shares its fill and outline with the body. All 40 pixels
+ * are defined for every row, including transparent corner pixels. */
+static __attribute__((noinline)) void shell(uint8_t *line, unsigned row,
+                                            unsigned split, uint8_t black, uint8_t gray)
+{
+    static const uint8_t inset[HEIGHT / 2] = {4, 2, 1, 1};
+    unsigned margin = inset[row];
+    unsigned inner = row ? margin + 1 : BODY;
+    if (row == 1) inner = 4;
+    for (unsigned i = 0; i < BODY; ++i) {
+        unsigned edge = i < BODY / 2 ? i : BODY - 1 - i;
+        line[i] = edge < margin ? 0 : edge < inner ? 1 : i < split ? black : gray;
+    }
+    uint8_t cap = split == BODY ? black : gray;
+    line[BODY] = line[BODY+1] = line[BODY+2] = row < 7 ? 0 : row == 7 ? 1 : cap;
+    line[BODY+3] = row >= 7;
+    if (row >= 8)
+        line[BODY-1] = cap;
 }
 
 /* Compose a single scanline before submitting runs, including transparent
@@ -63,41 +83,33 @@ static void draw(void *r, void *user, int x, int y, int w, int h)
                  w > WIDTH - x ? WIDTH : x + w, h > HEIGHT - y ? HEIGHT : y + h};
     unsigned generation = __atomic_load_n(&activation, __ATOMIC_ACQUIRE);
     unsigned state = __atomic_load_n(&snapshot, __ATOMIC_ACQUIRE);
+    if (!generation || !state)
+        return;
     unsigned level = state & 255;
     uint8_t gray = state >> 16, black = state >> 8;
     uint8_t ink[] = {0, gray == 1 ? black : gray, state >> 24, 1};
     unsigned split = (BODY * level + 50) / 100;
-    /* Center the visible strokes of narrower 1s. For 100, use three
-     * separate cell origins at x = 4, 15 and 28. */
+    /* Center the visible strokes of narrower 1s. Use three stops for 100. */
     int ones = level % 10 == 1, tens = level / 10 == 1;
-    int right = level == 100 ? 28 : 23 + 2 * (ones - tens);
-    int left = level == 100 ? 15 : 9 + tens + ones;
+    int right = level == 100 ? 23 : 19 + 2 * (ones - tens);
+    int left = level == 100 ? 10 : 5 + tens + ones;
     uint16_t runs[WIDTH];
     uint8_t line[WIDTH];
     for (int j = clip.top; j <= clip.bottom; ++j) {
         if (j < clip.bottom) {
-            static const uint8_t inset[HEIGHT / 2] = {5, 3, 2, 1, 1};
             unsigned row = j < HEIGHT / 2 ? j : HEIGHT - 1 - j;
-            unsigned margin = inset[row];
-            /* Monochrome uses a thin white gauge below the glyphs. */
-            uint8_t filled = gray == 1 && j == 21 ? 1 : black;
-            for (unsigned i = 0; i < BODY; ++i)
-                line[i] = i < margin || i >= BODY - margin ? 0 : i < split ? filled : ink[1];
-            line[44] = 0;
-            line[45] = line[46] = row >= 8 ? gray : 0;
-            line[47] = row >= 9 ? gray : 0;
-
-            if (row >= 4) {
+            shell(line, row, split, black, ink[1]);
+            if (row >= 3) {
                 unsigned n = level;
                 int start = right;
                 do {
-                    const uint8_t *mask = digits[n % 10][j - 4];
+                    const uint8_t *mask = digits[n % 10][j - 3];
                     for (int k = 0; k < 12; ++k) {
                         unsigned a = mask[k / 4] >> (2 * (k % 4)) & 3;
                         if (a)
                             line[start + k] = ink[a];
                     }
-                    start = start == right ? left : 4;
+                    start = start == right ? left : 0;
                     n /= 10;
                 } while (n);
             }
@@ -132,24 +144,24 @@ static void hide(void)
 {
     if (face.visible) {
         face.visible = 0;
+        face.retry = 0;
         for (int i = 0; i < 2; ++i)
             FN(0xe0b940b0, void (*)(void *))(layers[i]);
     }
 }
 
-/* The HUD slot is centered at (380,32). The rear calibration shares
- * the burst meter's center line at y=62 in raw region coordinates. */
+/* FW132 HUD logical coordinates. Raw regions include the display origin. */
 static int place(int evf)
 {
-    int x = LCD_X, y = LCD_Y;
+    int x = LCD_X - SLOT_X, y = LCD_Y - SLOT_Y;
     if (evf) {
         x = y = -1;
         FN(0xe0b830b0, void (*)(unsigned, int *, int *))(1, &x, &y);
         if ((unsigned)x > 304 || (unsigned)y > 60)
             return 0;
-        x += SLOT_X;
-        y += SLOT_Y;
     }
+    x += face.x;
+    y += face.y;
     /* The constructor already placed both regions on the LCD. Avoid
      * moving them during initial activation or a retry on the same display. */
     for (int i = 0; i < 2; ++i) {
