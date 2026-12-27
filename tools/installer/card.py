@@ -1,7 +1,8 @@
 """Windows USB exFAT cards for the desktop installer.
 
-Enumeration never opens a writable volume. Raw writes reuse the CLI's locked
-volume, sector limits, readback and on-PC boot-region backup format.
+Enumeration never opens a writable volume. Card markers use the CLI's sector
+limits and backup format. Only a separately confirmed mark can use shared
+access, with strict checks before and after every sector.
 """
 from contextlib import contextmanager
 import ctypes
@@ -119,7 +120,7 @@ def list_cards():
 
 
 @contextmanager
-def _open(item, *, write=False, backup=None):
+def _open(item, *, write=False, backup=None, allow_unlocked=False):
     drive = item["drive"]
     guid = _volume_name(drive)
     if guid.casefold() != item["guid"].casefold():
@@ -128,11 +129,13 @@ def _open(item, *, write=False, backup=None):
     # inspected boot geometry. This does not assume the two encodings agree.
     serial = _volume_serial(guid)
     # open_volume checks the actual volume extent, disk, USB bus, system/boot
-    # status, filesystem and sector geometry again, and locks before raw writes.
-    with win.open_volume(drive, write, backup) as (handle, identity):
-        # A locked filesystem may refuse mount-point queries. For a raw
-        # write only use the already checked handle and its serial below.
-        if not write and _volume_name(drive).casefold() != guid.casefold():
+    # status, filesystem and sector geometry again, and first tries the lock.
+    with win.open_volume(drive, write, backup, allow_unlocked=allow_unlocked) as (handle, identity):
+        # A locked filesystem may refuse mount-point queries. Once locked,
+        # only use the already checked handle and its on-disk serial.
+        if handle.lock_mode != "locked" and _volume_name(drive).casefold() != guid.casefold():
+            raise ValueError(_CHANGED)
+        if handle.lock_mode == "unlocked" and (allow_unlocked is not True or _volume_serial(guid) != serial):
             raise ValueError(_CHANGED)
         current = handle.read(boot.SIZE)
         geometry = boot.regions(current, identity)
@@ -217,7 +220,7 @@ def _backup_io(stage):
 def _apply_marker(handle, current, target, identity, backup):
     # install_plan still enforces 12,23,0,11 ordering and boot-sector readback.
     try:
-        _, verified = boot.install_plan(current, target, handle)
+        _, verified = boot.install_plan(current, target, handle, strict=handle.lock_mode == "unlocked")
         boot.check_boot(verified, identity)
         if isinstance(handle, win.WinVolume):
             handle.boot_verified = True
@@ -226,26 +229,51 @@ def _apply_marker(handle, current, target, identity, backup):
         exc.details["backup"] = backup
         raise
     except (OSError, ValueError) as exc:
-        error = win.VolumeError("verify", "exFAT", getattr(exc, "winerror", None),
+        stage = "changed" if isinstance(exc, boot.BootRegionChanged) else "verify"
+        error = win.VolumeError(stage, "exFAT", getattr(exc, "winerror", None),
                                 attempted=getattr(handle, "write_attempted", None))
         error.details["backup"] = backup
         raise error from exc
 
 
-def mark(info, backup_dir):
+def _verify_saved_backup(path, identity, current):
+    try:
+        if boot.load_backup(path, identity) != current:
+            raise ValueError("Backup differs from the card snapshot")
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        raise win.VolumeError("backup_verify", "PC / CardBackups", getattr(exc, "winerror", None)) from exc
+
+
+def mark(info, backup_dir, *, allow_unlocked=False):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     with _backup_io("backup_save"):
         path = boot.backup_on_host(Path(backup_dir) / (stamp + ".json"), info["drive"])
         path.parent.mkdir(parents=True, exist_ok=True)
-    with _open(info, write=True, backup=path) as (handle, identity, current, _):
+    with _open(info, write=True, backup=path, allow_unlocked=allow_unlocked) as (handle, identity, current, _):
         if _describe(info, backup_dir, current, identity)["state"] != "clear":
             raise ValueError("本卡已有标记或启动区异常，请重新检查。")
         target = boot.with_fields(current, (boot.MAGIC, boot.MAGIC))
         boot.check_boot(target, identity)
         with _backup_io("backup_save"):
             boot.save_backup(path, current, identity)
-        verified = _apply_marker(handle, current, target, identity, "saved")
-        return {**_describe(info, backup_dir, verified, identity), "backup": str(path)}
+        unlocked = handle.lock_mode == "unlocked"
+        if unlocked:
+            _verify_saved_backup(path, identity, current)
+            # Keep the same volume handle and refuse a remapped drive or a new
+            # Windows volume serial before allowing the first marker write.
+            guid = _volume_name(info["drive"])
+            base = {k: v for k, v in identity.items() if k != "geometry"}
+            if (guid.casefold() != info["guid"].casefold() or
+                    _selection(base, guid, _volume_serial(guid)) != info["volume_id"]):
+                raise ValueError(_CHANGED)
+            handle.can_write = True
+        try:
+            verified = _apply_marker(handle, current, target, identity, "saved")
+        finally:
+            if unlocked:
+                handle.can_write = False
+        return {**_describe(info, backup_dir, verified, identity), "backup": str(path),
+                "lock_attempts": handle.lock_attempts, "lock_mode": handle.lock_mode}
 
 
 def clear(info, backup_dir, backup=None, *, allow_unbacked=False):
@@ -268,7 +296,8 @@ def clear(info, backup_dir, backup=None, *, allow_unbacked=False):
             raise ValueError(_NO_BACKUP)
         boot.check_boot(target, identity)
         verified = _apply_marker(handle, current, target, identity, "used" if path else "none")
-        return _describe(info, backup_dir, verified, identity)
+        return {**_describe(info, backup_dir, verified, identity),
+                "lock_attempts": handle.lock_attempts, "lock_mode": handle.lock_mode}
 
 
 @contextmanager

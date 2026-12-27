@@ -7,11 +7,18 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 SECTOR = 512
 MAX_BOOT_BYTES = 24 * SECTOR
 FSCTL_LOCK_VOLUME = 0x00090018
 IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x00560000
+# An importer or shell preview may still have the card open. Only the lock
+# request is retried, on the same handle, before reading or changing sectors.
+LOCK_DELAYS = (0.2, 0.4, 0.8, 1.2, 1.6)
+LOCK_BUSY = frozenset((5, 32, 33, 170))
+LOCK_COMPATIBLE = LOCK_BUSY | {1, 50}
+LOCK_API = "DeviceIoControl / FSCTL_LOCK_VOLUME"
 
 
 class DiskExtent(c.Structure):
@@ -114,7 +121,7 @@ def cleanup(name, fn, *args, volume=None):
 
 
 class WinVolume:
-    def __init__(self, api, handle, buffer):
+    def __init__(self, api, handle, buffer, *, lock_attempts=0, lock_mode="read"):
         self.api = api
         self.handle = handle
         self.buffer = buffer
@@ -122,13 +129,20 @@ class WinVolume:
         self.boot_verified = False
         self.write_attempted = False
         self.last_write = None
+        self.lock_attempts = lock_attempts
+        self.lock_mode = lock_mode
+        # An unlocked volume remains read-only until the installer has
+        # verified a fresh host backup for this exact boot region.
+        self.can_write = lock_mode == "locked" and lock_attempts > 0
 
     def seek(self, offset):
         if offset < 0 or offset % SECTOR or offset >= MAX_BOOT_BYTES:
             raise ValueError("Card IO is limited to the boot regions")
         self.offset = offset
 
-    def transfer(self, fn, count, *, writing=False):
+    def _transfer(self, count, *, writing=False):
+        if writing and not self.can_write:
+            raise ValueError("This operation cannot write boot sectors")
         if count <= 0 or count % SECTOR or self.offset + count > MAX_BOOT_BYTES:
             raise ValueError("Card IO is limited to the boot regions")
         stage = "write" if writing else "verify_read" if self.write_attempted else "read"
@@ -141,6 +155,7 @@ class WinVolume:
             self.write_attempted = True
             self.last_write = self.offset
         name = "WriteFile" if writing else "ReadFile"
+        fn = self.api.WriteFile if writing else self.api.ReadFile
         checked(stage, name, fn, self.handle, self.buffer, count, c.byref(completed), None,
                 offset=self.offset, size=count, attempted=self.write_attempted)
         if completed.value != count:
@@ -150,15 +165,19 @@ class WinVolume:
         return count
 
     def read(self, count):
-        return c.string_at(self.buffer, self.transfer(self.api.ReadFile, count))
+        return c.string_at(self.buffer, self._transfer(count))
 
     def write(self, contents):
+        if not self.can_write:
+            raise ValueError("This operation cannot write boot sectors")
         if len(contents) != SECTOR or self.offset // SECTOR not in (0, 11, 12, 23):
             raise ValueError("Only the marker and checksum sectors may be written")
         c.memmove(self.buffer, contents, len(contents))
-        return self.transfer(self.api.WriteFile, len(contents), writing=True)
+        return self._transfer(len(contents), writing=True)
 
     def flush(self):
+        if not self.can_write:
+            raise ValueError("This operation cannot flush boot sectors")
         checked("flush", "FlushFileBuffers", self.api.FlushFileBuffers, self.handle,
                 offset=self.last_write, attempted=self.write_attempted)
 
@@ -193,8 +212,48 @@ def volume_name(api, mount, stage="identify"):
     return guid.value
 
 
+def _check_extents(api, device, lookup):
+    count = w.DWORD()
+    extents = VolumeExtents()
+    checked("extents", "DeviceIoControl / IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS",
+            api.DeviceIoControl, device, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, 0,
+            c.byref(extents), c.sizeof(extents), c.byref(count), None)
+    if (extents.count != 1 or extents.first.disk != lookup["disk"] or
+            extents.first.start != lookup["offset"] or extents.first.length != lookup["partition_bytes"] or
+            extents.first.length < MAX_BOOT_BYTES):
+        raise ValueError("Opened volume differs from the selected card partition")
+
+
+def _lock_volume(api, device, readonly):
+    errors = []
+    for attempt, delay in enumerate((0, *LOCK_DELAYS), start=1):
+        if delay:
+            time.sleep(delay)
+        try:
+            checked("lock", LOCK_API, api.DeviceIoControl,
+                    device, FSCTL_LOCK_VOLUME, None, 0, None, 0, c.byref(w.DWORD()), None)
+        except VolumeError as exc:
+            errors.append(exc.code)
+            if readonly or exc.code not in LOCK_BUSY or attempt > len(LOCK_DELAYS):
+                exc.details.update(lock_attempts=attempt, lock_errors=errors)
+                raise
+        else:
+            return attempt
+    raise AssertionError("Lock loop ended without a result")
+
+
+def eligible_lock_failure(exc):
+    """Only a rejected lock can qualify. A failed open, transfer or cleanup cannot."""
+    return (isinstance(exc, VolumeError) and exc.stage == "lock" and exc.api == LOCK_API
+            and exc.attempted is False and "cleanup" not in exc.details
+            and exc.code in LOCK_COMPATIBLE
+            and all(code in LOCK_COMPATIBLE for code in exc.details.get("lock_errors", ())))
+
+
 @contextmanager
-def open_volume(letter, write, backup_path):
+def open_volume(letter, write, backup_path, *, allow_unlocked=False):
+    if allow_unlocked is not False and (allow_unlocked is not True or write is not True or backup_path is None):
+        raise ValueError("An unlocked mark requires a host backup and explicit confirmation")
     if os.name != "nt" or not re.fullmatch("[A-Z]", letter):
         raise ValueError("Physical-card IO requires Windows and an exact drive letter")
     api = bind_win32()
@@ -216,24 +275,30 @@ def open_volume(letter, write, backup_path):
 
     access = 0x80000000 | (0x40000000 if write else 0)
     mode = 0x20000000 | (0x80000000 if write else 0)
+    attempts = 0
+    lock_mode = "read"
+    lock_errors = []
     try:
+        if allow_unlocked and lookup.get("readonly") is not False:
+            raise VolumeError("metadata", "Get-Partition / Get-Disk")
         device = checked("open_write" if write else "open_read", "CreateFileW",
                          api.CreateFileW, before.rstrip("\\"), access, 3, None, 3, mode, None,
                          handle=True)
         volume = None
         try:
-            count = w.DWORD()
-            extents = VolumeExtents()
-            checked("extents", "DeviceIoControl / IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS",
-                    api.DeviceIoControl, device, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, 0,
-                    c.byref(extents), c.sizeof(extents), c.byref(count), None)
-            if (extents.count != 1 or extents.first.disk != lookup["disk"] or
-                    extents.first.start != lookup["offset"] or extents.first.length != lookup["partition_bytes"] or
-                    extents.first.length < MAX_BOOT_BYTES):
-                raise ValueError("Opened volume differs from the selected card partition")
+            _check_extents(api, device, lookup)
             if write:
-                checked("lock", "DeviceIoControl / FSCTL_LOCK_VOLUME", api.DeviceIoControl,
-                        device, FSCTL_LOCK_VOLUME, None, 0, None, 0, c.byref(count), None)
+                try:
+                    attempts = _lock_volume(api, device, lookup.get("readonly") is True)
+                    lock_mode = "locked"
+                except VolumeError as failure:
+                    if allow_unlocked is not True or not eligible_lock_failure(failure):
+                        raise
+                    attempts = failure.details["lock_attempts"]
+                    lock_errors = failure.details["lock_errors"]
+                    lock_mode = "unlocked"
+                if attempts > 1 or lock_mode == "unlocked":
+                    _check_extents(api, device, lookup)
             aligned_buffer = checked("allocate", "VirtualAlloc", api.VirtualAlloc,
                                      None, MAX_BOOT_BYTES, 0x3000, 0x04)
             try:
@@ -241,7 +306,7 @@ def open_volume(letter, write, backup_path):
                     "partition", "offset", "partition_bytes", "disk_bytes", "serial", "disk_id"
                 )}
                 # Drive letter and current disk number may change after ejecting.
-                volume = WinVolume(api, device, aligned_buffer)
+                volume = WinVolume(api, device, aligned_buffer, lock_attempts=attempts, lock_mode=lock_mode)
                 yield volume, {"mode": "usb_exfat", **identity}
             finally:
                 cleanup("VirtualFree", api.VirtualFree, aligned_buffer, 0, 0x8000, volume=volume)
@@ -250,4 +315,9 @@ def open_volume(letter, write, backup_path):
     except VolumeError as exc:
         # Keep media flags out of saved card identity, so existing backups remain usable.
         exc.details.update({k: lookup.get(k) for k in ("logical", "physical", "readonly")})
+        if attempts:
+            exc.details["lock_attempts"] = attempts
+            exc.details["lock_mode"] = lock_mode
+        if lock_errors:
+            exc.details["lock_errors"] = lock_errors
         raise

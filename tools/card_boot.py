@@ -116,15 +116,34 @@ def exact_write(handle, offset, contents):
     handle.flush()
 
 
-def install_plan(current, target, handle):
+class BootRegionChanged(OSError):
+    """A shared volume changed between the snapshot and a sector operation."""
+
+
+def install_plan(current, target, handle, *, strict=False):
+    if strict and (len(current) != SIZE or target != with_fields(current, (MAGIC, MAGIC))):
+        raise ValueError("Shared access is limited to setting both Canon boot markers")
     changed = [index for index in WRITE_ORDER if sector(current, index) != sector(target, index)]
     if any(sector(current, i) != sector(target, i) and i not in changed for i in range(24)):
         raise ValueError("Planned edit extends beyond boot marker and checksums")
+    # For explicitly confirmed shared access, compare even the mutable exFAT
+    # flags before and after each sector. This narrows but cannot remove races.
+    expected = bytearray(current) if strict else None
     for index in changed:
+        if strict:
+            handle.seek(0)
+            if handle.read(SIZE) != expected:
+                raise BootRegionChanged("Boot region changed before write")
         exact_write(handle, index * SECTOR, sector(target, index))
+        if strict:
+            expected[index * SECTOR:(index + 1) * SECTOR] = sector(target, index)
+            handle.seek(0)
+            if handle.read(SIZE) != expected:
+                raise BootRegionChanged("Boot region changed during write")
     handle.seek(0)
     verified = handle.read(SIZE)
-    if canonical(verified) != canonical(target):
+    matches = verified == target if strict else canonical(verified) == canonical(target)
+    if not matches:
         raise OSError("Boot region readback differs. Keep the backup and run restore.")
     return changed, verified
 

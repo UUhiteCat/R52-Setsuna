@@ -480,14 +480,58 @@ internal sealed partial class Installer
                 copy.Content=L("复制失败，请重试");
             }
         };
-        var ok=new Button { Content=L("确定"), MinWidth=92, MinHeight=40, IsDefault=true, IsCancel=true,
+        // Only the explicit secondary action opens the risk confirmation.
+        var ok=new Button { Content=failure.CanForce ? L("取消") : L("确定"), MinWidth=92, MinHeight=40, IsDefault=true, IsCancel=true,
             Margin=new Thickness(10,0,0,0), Style=(Style)win.FindResource("Primary") };
-        ok.Click+=delegate {dialog.DialogResult=true;};
+        ok.Click+=delegate {dialog.DialogResult=false;};
         actions.Children.Add(copy);
+        if (failure.CanForce) {
+            var force=new Button { Content=L("强制设置"), MinWidth=106, MinHeight=40, Margin=new Thickness(10,0,0,0),
+                Style=(Style)win.FindResource("Danger") };
+            force.Click+=delegate {dialog.DialogResult=true;};
+            actions.Children.Add(force);
+        }
         actions.Children.Add(ok);
         if (preview) dialog.Tag=actions;
         dialog.ContentRendered+=delegate {ok.Focus();};
         return dialog;
+    }
+
+    Window ForceMarkWarning(Data info) {
+        var actions=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right,
+            Margin=new Thickness(18,18,24,20) };
+        StackPanel panel;
+        string title=L("强制设置存储卡启动标记");
+        var dialog=BuildDialog(title,title,Label(info),"bad","GWarn",out panel,actions);
+        bool compact=dialog.MaxHeight<500;
+        if (compact) actions.Margin=new Thickness(14,10,20,12);
+        var risk=Paragraph(L("助手会再次尝试锁定存储卡。若仍无法独占访问，将无锁写入启动区。此时其他程序访问存储卡可能导致文件系统损坏或数据丢失。"));
+        risk.Margin=new Thickness(0,compact ? 9 : 16,0,0);
+        risk.LineHeight=compact ? 19 : 22;
+        panel.Children.Add(risk);
+        var caution=new TextBlock { Text=L("请先备份重要数据，关闭所有访问该卡的程序。写入期间请勿操作存储卡或断开读卡器。"),
+            TextWrapping=TextWrapping.Wrap, FontSize=13, LineHeight=compact ? 19 : 21, Foreground=(Brush)win.FindResource("WarnInk") };
+        panel.Children.Add(new Border { CornerRadius=new CornerRadius(9), Background=(Brush)win.FindResource("WarnSoft"),
+            Padding=new Thickness(12,compact ? 7 : 10,12,compact ? 7 : 10), Margin=new Thickness(0,compact ? 8 : 13,0,0), Child=caution });
+        var accept=new CheckBox { IsChecked=false, Margin=new Thickness(0,compact ? 10 : 16,0,0), Content=new TextBlock {
+            Text=L("我已备份重要数据，了解并接受本次无锁写入的风险。"), TextWrapping=TextWrapping.Wrap,
+            FontSize=13, LineHeight=20, Foreground=(Brush)win.FindResource("Text1") } };
+        panel.Children.Add(accept);
+        var cancel=new Button { Content=L("取消"), MinWidth=92, MinHeight=40, IsDefault=true, IsCancel=true };
+        var submit=new Button { Content=L("确认强制设置"), MinWidth=120, MinHeight=40, IsEnabled=false,
+            Margin=new Thickness(10,0,0,0), Style=(Style)win.FindResource("DangerSolid") };
+        accept.Checked+=delegate {submit.IsEnabled=true;};
+        accept.Unchecked+=delegate {submit.IsEnabled=false;};
+        submit.Click+=delegate {if (accept.IsChecked==true) dialog.DialogResult=true;};
+        cancel.Click+=delegate {dialog.DialogResult=false;};
+        actions.Children.Add(cancel); actions.Children.Add(submit);
+        if (preview) {dialog.Tag=actions; actions.Tag=accept;}
+        dialog.ContentRendered+=delegate {cancel.Focus();};
+        return dialog;
+    }
+
+    static Data ConfirmedForceRequest(Data info) {
+        return new Data{{"op","force_mark"},{"card",info},{"confirmed",true},{"risk_accepted",true}};
     }
 
     async Task Marker(bool clear, bool choose) {
@@ -508,8 +552,36 @@ internal sealed partial class Installer
             clear ? L("若这是最后一张启动卡，先关闭机身 BOOT。") : L("原始备份目录\n")+Path.Combine(host.DataDir,"CardBackups"),
             clear ? L("确认清除") : L("确认设置"),clear, clear ? L("机身 BOOT 已关闭，或仍有另一张可用启动卡。"):null)) return;
         card=null;
-        card=await Job(L("正在处理主、备启动区，请勿断开读卡器…"),new Data{{"op",clear?"clear":"mark"},
-            {"card",info},{"backup",backup},{"unbacked",noBackup},{"confirmed",true}});
+        bool forceOnce=false;
+        try {
+            card=await Job(L("正在获取独占访问并处理启动区，请勿断开读卡器…"),new Data{{"op",clear?"clear":"mark"},
+                {"card",info},{"backup",backup},{"unbacked",noBackup},{"confirmed",true}});
+        } catch (CardDiagnosticException ex) {
+            if (clear || !ex.CanForce) throw;
+            var failure=CardFailure(ex, Clipboard.SetText);
+            SystemSounds.Exclamation.Play();
+            if (failure.ShowDialog()!=true || ForceMarkWarning(info).ShowDialog()!=true) {
+                string canceled=L("已取消强制设置，未写入启动区。");
+                Record(canceled);
+                SetStatus(canceled,IdleColor);
+                return;
+            }
+            forceOnce=true;
+        }
+        if (forceOnce) {
+            Show("Progress",true);
+            card=await Job(L("正在重新核对存储卡并设置标记，请勿访问存储卡或断开读卡器…"),ConfirmedForceRequest(info));
+            if (S(card,"lock_mode")=="unlocked") {
+                string status=L("已无锁设置主、备启动标记并通过回读校验。");
+                string backupNote=L("原始启动区备份已保存到电脑。");
+                Record(S(card,"drive")+":  "+status+Environment.NewLine+backupNote+"  "+S(card,"backup"),false,status);
+                Show("Progress",false);
+                Alert(L("启动标记已设置"),L("启动标记已设置"),status+" "+backupNote,"ok");
+                return;
+            }
+        }
+        if (S(card,"lock_attempts")!="1")
+            Record(F("第 {0} 次尝试取得独占访问。",S(card,"lock_attempts")));
         Record(S(card,"drive")+":  "+(clear ? (noBackup?L("已清零标记并核对校验。"):L("已按备份恢复启动区标记。")) :
             L("已设置主、备标记并核对。备份保存到 ")+S(card,"backup")));
     }
@@ -877,6 +949,41 @@ internal sealed partial class Installer
         }
     }
 
+    // No calls to Job or the system clipboard from these previews.
+    void PreviewForceWarning(string dir,string name,bool small) {
+        var info=new Data{{"drive","X"},{"disk",7},{"capacity",1024200000000L},
+            {"label",english ? "Example card" : "示例存储卡"},{"boot_id","mock-id"},{"boot_hash","mock-hash"}};
+        var warning=ForceMarkWarning(info);
+        var row=(StackPanel)warning.Tag;
+        var accept=(CheckBox)row.Tag;
+        var cancel=(Button)row.Children[0];
+        var submit=(Button)row.Children[1];
+        if (accept.IsChecked!=false || submit.IsEnabled || submit.IsDefault || submit.IsCancel ||
+            !cancel.IsDefault || !cancel.IsCancel || (string)submit.Content!=(english ? "Confirm and mark" : "确认强制设置"))
+            throw new InvalidOperationException("Unsafe force confirmation defaults");
+        Overlay(dir,name,warning);
+        if (row.ActualWidth>win.Width-64 || submit.ActualHeight<39 || cancel.ActualHeight<39 ||
+            ((ScrollViewer)((DockPanel)row.Parent).Children[1]).ScrollableWidth>0)
+            throw new InvalidOperationException("Force confirmation clipped");
+        accept.IsChecked=true;
+        if (!submit.IsEnabled) throw new InvalidOperationException("Force acknowledgement ignored");
+        accept.IsChecked=false;
+        if (submit.IsEnabled) throw new InvalidOperationException("Force acknowledgement retained");
+        var fresh=ForceMarkWarning(info);
+        var next=(StackPanel)fresh.Tag;
+        if (((CheckBox)next.Tag).IsChecked!=false || ((Button)next.Children[1]).IsEnabled)
+            throw new InvalidOperationException("Stale force acknowledgement");
+        if (!small) {
+            ((CheckBox)next.Tag).IsChecked=true;
+            Overlay(dir,name+"-accepted",fresh);
+        }
+        var req=ConfirmedForceRequest(info);
+        PrepareCardRequest(req,@"Y:\private\assistant.exe");
+        if (!Object.ReferenceEquals(req["card"],info) || !Yes(req,"confirmed") || !Yes(req,"risk_accepted") ||
+            S(req,"op")!="force_mark" || (bool)req["english"]!=english || Yes(req,"running_from_card"))
+            throw new InvalidOperationException("Incorrect force request");
+    }
+
     // Local-only diagnostics fixtures. No backend process, card or system clipboard.
     void PreviewCardDiagnostics(string dir) {
         Directory.CreateDirectory(dir);
@@ -903,18 +1010,20 @@ internal sealed partial class Installer
                 string name="card-error"+(dark ? "-winter" : "")+(en ? "-en" : "");
                 string first=en ? "Could not lock the X: card for exclusive access." : "无法独占访问 X: 存储卡。";
                 string message=first+(en ?
-                    "\nClose folder windows, importers or sync apps using the card, then inspect it again.\nThis attempt did not write to the boot regions." :
-                    "\n请关闭正在访问这张卡的文件夹窗口、照片导入或同步程序，再检查存储卡。\n本次尚未写入启动区。");
+                    "\nClose folders, importers and sync apps using the card. If access is still denied, try another reader or PC.\nThis attempt did not write to the boot regions." :
+                    "\n请关闭访问存储卡的文件夹、照片导入或同步程序。若仍被拒绝，可换读卡器或电脑重试。\n本次尚未写入启动区。");
                 string diagnostic="CrazyLantern V"+Assembly.GetExecutingAssembly().GetName().Version.ToString(3)+" · Windows build 26200\n"+(en ?
                     "Action  Set card marker\nTarget  X: · Disk 7 · 1024.2 GB · exFAT / USB\nAccess  Administrator\n"+
                     "Sector  logical 512 B / physical 4096 B · read-only no\nStage  Lock volume for exclusive access\n"+
-                    "API  DeviceIoControl / FSCTL_LOCK_VOLUME\nSystem  WinError 5 (0x00000005) · Access denied\nThis attempt did not write to the boot regions." :
+                    "API  DeviceIoControl / FSCTL_LOCK_VOLUME\nSystem  WinError 5 (0x00000005) · Access denied\n"+
+                    "Lock attempts  6 · errors 5 → 5 → 5 → 5 → 5 → 5\nThis attempt did not write to the boot regions." :
                     "操作  设置卡标记\n目标  X: · 磁盘 7 · 1024.2 GB · exFAT / USB\n权限  管理员\n"+
                     "扇区  逻辑 512 B / 物理 4096 B · 只读标志 否\n步骤  独占锁定卷\n"+
-                    "接口  DeviceIoControl / FSCTL_LOCK_VOLUME\n系统  WinError 5 (0x00000005) · 拒绝访问\n本次尚未写入启动区。");
-                var reply=new Data{{"ok",false},{"error",message},{"diagnostic",diagnostic}};
-                CardDiagnosticException failure=null;
-                foreach (string op in new[]{"cards","inspect","plan","apply","mark","clear"}) {
+                    "接口  DeviceIoControl / FSCTL_LOCK_VOLUME\n系统  WinError 5 (0x00000005) · 拒绝访问\n"+
+                    "锁卷尝试  6 次 · 错误码 5 → 5 → 5 → 5 → 5 → 5\n本次尚未写入启动区。");
+                var reply=new Data{{"ok",false},{"error",message},{"diagnostic",diagnostic},{"can_force",true}};
+                CardDiagnosticException failure=null, plain=null;
+                foreach (string op in new[]{"cards","inspect","plan","apply","mark","clear","force_mark"}) {
                     var req=new Data{{"op",op}};
                     PrepareCardRequest(req,@"X:\private\assistant.exe");
                     if ((bool)req["english"]!=en || (bool)req["running_from_card"] || req.Count!=3)
@@ -927,9 +1036,15 @@ internal sealed partial class Installer
                     if ((bool)req["running_from_card"]) throw new InvalidOperationException("Unrelated drive");
                     try {Host.CheckedResult(req,reply); throw new InvalidOperationException("Missing diagnostic");}
                     catch (CardDiagnosticException ex) {
-                        if (ex.Message!=message || ex.Diagnostic!=diagnostic) throw;
-                        failure=ex;
+                        if (ex.Message!=message || ex.Diagnostic!=diagnostic || ex.CanForce!=(op=="mark")) throw;
+                        if (op=="mark") failure=ex;
+                        if (op=="force_mark") plain=ex;
                     }
+                }
+                foreach (object flag in new object[]{null,false,1,"true"}) {
+                    if (flag==null) reply.Remove("can_force"); else reply["can_force"]=flag;
+                    try {Host.CheckedResult(new Data{{"op","mark"}},reply); throw new InvalidOperationException("Missing error");}
+                    catch (CardDiagnosticException ex) {if (ex.CanForce) throw;}
                 }
                 for (int layout=0; layout<3; layout++) {
                     bool small=layout!=0, overflow=layout==2;
@@ -941,7 +1056,7 @@ internal sealed partial class Installer
                     string copied=null;
                     bool blocked=true;
                     string expected=overflow ? diagnostic+"\n"+new string('A',480) : diagnostic;
-                    var problem=overflow ? new CardDiagnosticException(message,expected) : failure;
+                    var problem=overflow ? new CardDiagnosticException(message,expected,true) : failure;
                     var dialog=CardFailure(problem,delegate(string value) {
                         if (blocked) throw new System.Runtime.InteropServices.ExternalException();
                         copied=value;
@@ -953,12 +1068,16 @@ internal sealed partial class Installer
                         throw new InvalidOperationException("Card failure status or history mismatch");
                     var row=(StackPanel)dialog.Tag;
                     var copy=(Button)row.Children[0];
-                    var close=(Button)row.Children[1];
+                    var force=(Button)row.Children[1];
+                    var close=(Button)row.Children[2];
+                    if ((string)force.Content!=(en ? "Mark anyway" : "强制设置") || force.IsDefault || force.IsCancel ||
+                        !close.IsDefault || !close.IsCancel || (string)close.Content!=L("取消"))
+                        throw new InvalidOperationException("Invalid force option or default action");
                     if ((string)copy.Content!=(en ? "Copy diagnostics" : "复制诊断信息"))
                         throw new InvalidOperationException("Missing localized copy action");
                     Overlay(dir,name+(overflow ? "-long" : small ? "-small" : ""),dialog);
                     var scroll=(ScrollViewer)((DockPanel)row.Parent).Children[1];
-                    if (copy.ActualHeight<39 || close.ActualHeight<39 || row.ActualWidth>win.Width-64 ||
+                    if (copy.ActualHeight<39 || close.ActualHeight<39 || force.ActualHeight<39 || row.ActualWidth>win.Width-64 ||
                         (overflow && scroll.ScrollableHeight<=0) || scroll.ScrollableWidth>0)
                         throw new InvalidOperationException("Diagnostic actions clipped");
                     copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -968,16 +1087,24 @@ internal sealed partial class Installer
                     copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     if (copied!=expected || (string)copy.Content!=L("已复制诊断信息"))
                         throw new InvalidOperationException("Unexpected clipboard data");
+                    if (!overflow)
+                        PreviewForceWarning(dir,name.Replace("card-error","force-warning")+(small ? "-small" : ""),small);
                     Busy(null,false);
                     if (!small) {
                         Navigate(2);
                         T("LogPath").Text=T("LogPath").Text.Replace(host.DataDir,@"%LOCALAPPDATA%\CrazyLantern\R52");
                         Snapshot(dir,name+"-log");
+                        Navigate(0);
+                        var blockedDialog=CardFailure(plain,delegate(string value) {copied=value;});
+                        var ordinary=(StackPanel)blockedDialog.Tag;
+                        if (ordinary.Children.Count!=2 || (string)((Button)ordinary.Children[1]).Content!=L("确定"))
+                            throw new InvalidOperationException("Repeat force option on a failed forced request");
+                        Overlay(dir,name+"-plain",blockedDialog);
                     }
                 }
             }
         }
-        File.WriteAllText(Path.Combine(dir,"check.txt"),"Card diagnostics OK. Mock responses and clipboard only.");
+        File.WriteAllText(Path.Combine(dir,"check.txt"),"Card diagnostics, force eligibility and confirmation defaults OK. Mock responses and clipboard only.");
     }
 
     [STAThread]

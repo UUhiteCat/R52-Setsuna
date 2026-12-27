@@ -34,9 +34,11 @@ class SimulatedCard(unittest.TestCase):
                         volume_id=card._selection(self.disk, self.guid, self.win_serial))
 
         @contextmanager
-        def simulated_open(letter, write, backup):
+        def simulated_open(letter, write, backup, *, allow_unlocked=False):
             self.assertEqual(letter, "X")
             with boot.open_image(self.image, write) as (handle, _):
+                handle.lock_attempts = int(write)
+                handle.lock_mode = ("unlocked" if allow_unlocked else "locked") if write else "read"
                 yield handle, self.disk
 
         self.enterContext(patch.object(card, "_volume_name", return_value=self.guid))
@@ -97,6 +99,28 @@ class SimulatedCard(unittest.TestCase):
             with card.file_root(info):
                 self.fail("replacement card accepted")
         self.assertEqual(self.image.read_bytes(), changed)
+
+    def test_unlocked_mark_reuses_original_backup_format_and_locked_restore(self):
+        initial = self.inspect()
+        marked = card.mark(initial, self.backups, allow_unlocked=True)
+        self.assertEqual(marked["lock_mode"], "unlocked")
+        self.assertEqual(marked["boot_id"], initial["boot_id"])
+        self.assertEqual(self.image.read_bytes(), boot.with_fields(self.original, (boot.MAGIC, boot.MAGIC)))
+        metadata = {**self.disk, "geometry": boot.regions(self.original[:boot.SIZE], self.disk)}
+        self.assertEqual(boot.load_backup(Path(marked["backup"]), metadata), self.original[:boot.SIZE])
+        self.assertEqual(self.inspect()["backup"], marked["backup"])
+        restored = card.clear(marked, self.backups)
+        self.assertEqual(restored["lock_mode"], "locked")
+        self.assertEqual(self.image.read_bytes(), self.original)
+
+    def test_strict_plan_refuses_any_other_edit(self):
+        data = self.original[:boot.SIZE]
+        target = bytearray(boot.with_fields(data, (boot.MAGIC, boot.MAGIC)))
+        target[160] ^= 1
+        with boot.open_image(self.image, True) as (handle, _):
+            with self.assertRaises(ValueError):
+                boot.install_plan(data, boot.fix_checksums(target), handle, strict=True)
+        self.assertEqual(self.image.read_bytes(), self.original)
 
     def test_cli_backup_after_interruption(self):
         marked = card.mark(self.inspect(), self.backups)

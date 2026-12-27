@@ -5,11 +5,12 @@ import errno
 import re
 import sys
 
-from windows_volume import VolumeError
+from windows_volume import VolumeError, eligible_lock_failure
 
 ACTIONS = {
     "cards": ("刷新存储卡", "Refresh cards"),
     "inspect": ("检查存储卡", "Inspect card"),
+    "force_mark": ("强制设置卡标记", "Force card marker"),
     "mark": ("设置卡标记", "Set card marker"),
     "clear": ("清除卡标记", "Clear card marker"),
     "restore": ("恢复启动区标记", "Restore boot marker"),
@@ -23,6 +24,7 @@ STAGES = {
     "backup_volume": ("检查电脑备份位置", "Check backup location"),
     "backup_save": ("在电脑保存启动区备份", "Save boot backup on this PC"),
     "backup_read": ("读取启动区备份", "Read boot backup"),
+    "backup_verify": ("核对电脑上的启动区备份", "Verify boot backup on this PC"),
     "open_read": ("以只读方式打开卷", "Open volume for reading"),
     "open_write": ("以读写方式打开卷", "Open volume for reading and writing"),
     "extents": ("核对卷对应的磁盘和分区", "Verify volume extent"),
@@ -33,6 +35,7 @@ STAGES = {
     "flush": ("将启动区更改刷入存储卡", "Flush boot sector"),
     "verify_read": ("写入后回读启动区", "Read back boot regions"),
     "verify": ("核对写入结果", "Verify boot regions"),
+    "changed": ("核对启动区是否发生变化", "Check for concurrent boot changes"),
     "files_open": ("为卡包刷盘打开卷", "Open volume to flush card files"),
     "files_flush": ("将卡包更改刷入存储卡", "Flush card files"),
     "files": ("处理卡包文件", "Process card files"),
@@ -76,7 +79,19 @@ def _admin():
         return None
 
 
+def force_context(job, elevated):
+    info = job.get("card") or {}
+    return (elevated is True and job.get("confirmed") is True and job.get("running_from_card") is False
+            and info.get("state") == "clear"
+            and all(info.get(k) for k in ("drive", "guid", "volume_id", "boot_id", "boot_hash")))
+
+
 def _advice(stage, code, elevated, on_card, readonly):
+    if stage == "changed":
+        return (
+            "检测到其他变化，已停止操作。请保留备份并检查存储卡。",
+            "The boot regions changed unexpectedly. Keep the backup and inspect the card.",
+        )
     if stage == "cleanup":
         return (
             "请退出助手，重新打开后检查存储卡。",
@@ -102,6 +117,11 @@ def _advice(stage, code, elevated, on_card, readonly):
             "请检查卡和读卡器连接，必要时更换 USB 接口或读卡器。",
             "Check the card and reader connection. Try another USB port or reader if needed.",
         )
+    if stage == "lock" and code in (1, 50):
+        return (
+            "当前存储设备或驱动未接受锁卷请求。请尝试其他读卡器或电脑。",
+            "The device or driver did not accept the lock request. Try another reader or PC.",
+        )
     if code in (1, 50, 87):
         return (
             "请核对读卡器驱动和扇区规格，必要时换用其他读卡器。",
@@ -116,6 +136,11 @@ def _advice(stage, code, elevated, on_card, readonly):
         return (
             "请以管理员身份重新启动助手，并检查系统的存储访问策略。",
             "Restart as administrator and check the storage access policy.",
+        )
+    if stage == "lock" and code == 5:
+        return (
+            "请关闭访问存储卡的文件夹、照片导入或同步程序。若仍被拒绝，可换读卡器或电脑再试。",
+            "Close folders, importers and sync apps using the card. If access is still denied, try another reader or PC.",
         )
     if stage == "lock" or code in (32, 33, 170):
         return (
@@ -139,7 +164,7 @@ def _advice(stage, code, elevated, on_card, readonly):
 
 def explain(job, exc, version):
     op = job.get("op")
-    if op not in ("cards", "inspect", "mark", "clear", "plan", "apply"):
+    if op not in ("cards", "inspect", "mark", "clear", "plan", "apply", "force_mark"):
         return None
     counts = getattr(exc, "card_counts", None)
     os_errno = getattr(exc, "errno", None)
@@ -153,7 +178,7 @@ def explain(job, exc, version):
             stage,
             "Windows",
             getattr(original, "winerror", None),
-            attempted=None if op in ("mark", "clear") else False,
+            attempted=None if op in ("mark", "clear", "force_mark") else False,
         )
 
     en = int(job.get("english") is True)
@@ -216,7 +241,7 @@ def explain(job, exc, version):
     advice = _advice(stage, code, elevated, on_card, readonly)[en]
     if stage == "files" and code is None and os_errno == errno.ENOSPC:
         advice = pick("请检查存储卡的可用空间。", "Check free space on the card.")
-    if op in ("mark", "clear"):
+    if op in ("mark", "clear", "force_mark"):
         if exc.details.get("verified"):
             state = pick(
                 "启动区已校验通过，请勿重复写入。", "Boot verification passed. Do not repeat the write."
@@ -271,6 +296,15 @@ def explain(job, exc, version):
             pick("系统", "System") + "  " + reason,
         ]
     )
+    attempts = exc.details.get("lock_attempts")
+    if type(attempts) is int and attempts > 0:
+        note = pick(f"锁卷尝试  {attempts} 次", f"Lock attempts  {attempts}")
+        codes = exc.details.get("lock_errors")
+        if codes and all(type(value) is int for value in codes):
+            note += pick(" · 错误码 ", " · errors ") + " → ".join(map(str, codes))
+        details.append(note)
+    if exc.details.get("lock_mode") == "unlocked":
+        details.append(pick("访问方式  无锁", "Access mode  Unlocked"))
     if exc.offset is not None:
         note = (
             REGIONS[exc.offset // 512][en]
@@ -300,4 +334,8 @@ def explain(job, exc, version):
     if exc.details.get("cleanup") in ("VirtualFree", "CloseHandle"):
         details.append(pick("资源释放异常  ", "Cleanup failed  ") + exc.details["cleanup"])
     details.append(state)
-    return {"ok": False, "error": f"{title}\n{advice}\n{state}", "diagnostic": "\n".join(details)}
+    report = {"ok": False, "error": f"{title}\n{advice}\n{state}", "diagnostic": "\n".join(details)}
+    if (op == "mark" and eligible_lock_failure(exc) and readonly is False
+            and force_context(job, elevated)):
+        report["can_force"] = True
+    return report

@@ -105,6 +105,53 @@ class DiagnosticReply(unittest.TestCase):
         self.admin.return_value = None
         self.assertIn("unknown", self.failure(exc, english=True)["diagnostic"].lower())
 
+    def test_lock_attempts_and_unlocked_message(self):
+        exc = win.VolumeError("lock", "DeviceIoControl / FSCTL_LOCK_VOLUME", 5)
+        exc.details.update(lock_attempts=3, lock_errors=[5, 32, 5])
+        for en in (False, True):
+            res = self.failure(exc, op="force_mark", english=en)
+            self.assertIn("5 → 32 → 5", res["diagnostic"])
+            self.assertIn("Lock attempts  3" if en else "锁卷尝试  3 次", res["diagnostic"])
+            self.assertIn("did not write" if en else "尚未写入", res["error"])
+            self.assertNotIn("can_force", res)
+            self.assertNotIn("部分写入", res["diagnostic"])
+        res = self.failure(win.VolumeError("lock", "FSCTL_LOCK_VOLUME", 1))
+        self.assertIn("驱动", res["error"])
+        self.assertNotIn("扇区规格", res["error"])
+
+    def test_force_only_for_rejected_pre_write_lock_of_checked_card(self):
+        info = {**self.request["card"], "state": "clear", "boot_id": "b", "boot_hash": "h"}
+        opts = dict(card=info, running_from_card=False)
+        def result(stage="lock", code=5, api=win.LOCK_API, readonly=False, cleanup=None,
+                   attempted=False, **kwargs):
+            err = win.VolumeError(stage, api, code, attempted=attempted)
+            err.details["readonly"] = readonly
+            if cleanup:
+                err.details["cleanup"] = cleanup
+            return self.failure(err, **{**opts, **kwargs}).get("can_force", False)
+        for code in (1, 5, 32, 33, 50, 170):
+            self.assertIs(result(code=code), True)
+        for code in (0, 19, 21, 87, 1117, 1167, 1314):
+            self.assertFalse(result(code=code))
+        for op in ("force_mark", "clear", "inspect", "apply", "plan", "cards"):
+            self.assertFalse(result(op=op))
+        for opts2 in (dict(api="CreateFileW"), dict(stage="open_write"), dict(readonly=True),
+                      dict(readonly=None), dict(cleanup="CloseHandle"), dict(confirmed=False),
+                      dict(attempted=True), dict(running_from_card=True), dict(card={"state": "clear"})):
+            self.assertFalse(result(**opts2))
+        self.admin.return_value = False
+        self.assertFalse(result())
+
+    def test_unlocked_conflict_has_correct_progress_and_no_reentry(self):
+        for started in (True, False):
+            error = win.VolumeError("changed", "exFAT", attempted=started)
+            error.details.update(lock_mode="unlocked", backup="saved", lock_attempts=6, lock_errors=[5]*6)
+            report = self.failure(error, op="force_mark")
+            self.assertNotIn("can_force", report)
+            self.assertIn("无锁", report["diagnostic"])
+            self.assertIn("CardBackups", report["diagnostic"])
+            self.assertIn("部分写入" if started else "尚未写入", report["error"])
+
     def test_write_and_readback_risk(self):
         for stage, name, sector in (
             ("write", "WriteFile", 12),

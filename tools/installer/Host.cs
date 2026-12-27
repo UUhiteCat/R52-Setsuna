@@ -20,8 +20,10 @@ using Data = System.Collections.Generic.Dictionary<string,object>;
 internal sealed class CardDiagnosticException : IOException
 {
     internal readonly string Diagnostic;
-    internal CardDiagnosticException(string message, string diagnostic) : base(message) {
+    internal readonly bool CanForce;
+    internal CardDiagnosticException(string message, string diagnostic, bool canForce=false) : base(message) {
         Diagnostic = diagnostic;
+        CanForce = canForce;
     }
 }
 
@@ -29,7 +31,7 @@ internal sealed class Host : IDisposable
 {
     internal static bool IsCardOperation(Data request) {
         switch ((string)request["op"]) {
-            case "cards": case "inspect": case "plan": case "apply": case "mark": case "clear": return true;
+            case "cards": case "inspect": case "plan": case "apply": case "mark": case "clear": case "force_mark": return true;
             default: return false;
         }
     }
@@ -38,8 +40,14 @@ internal sealed class Host : IDisposable
         string message = (string)result["error"];
         object value;
         if (IsCardOperation(request) && result.TryGetValue("diagnostic", out value) &&
-            !String.IsNullOrWhiteSpace(value as string))
-            throw new CardDiagnosticException(message, (string)value);
+            !String.IsNullOrWhiteSpace(value as string)) {
+            // Only an explicit backend decision on a normal marker request can
+            // offer the warning. A failed forced request cannot offer it again.
+            object flag;
+            bool canForce=(string)request["op"]=="mark" && result.TryGetValue("can_force",out flag)
+                && flag is bool && (bool)flag;
+            throw new CardDiagnosticException(message, (string)value, canForce);
+        }
         throw new IOException(message);
     }
     internal static bool Admin {

@@ -260,7 +260,7 @@ class CardIsolation(unittest.TestCase):
     def test_full_card_cycle_without_camera(self):
         for context in ({}, {"identity": dict(device="other", compatible=False, version="1.1.1")}):
             with self.subTest(context=context):
-                def run(op, **kwargs):
+                def run(op, context=context, **kwargs):
                     return engine.execute(dict(op=op, **context, **kwargs))
 
                 item, = run("cards")["items"]
@@ -275,8 +275,30 @@ class CardIsolation(unittest.TestCase):
                 self.assertEqual(len(run("apply", card=restored, plan=remove, confirmed=True)["removed"]), 39)
                 self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_force_requires_explicit_risk_and_inspected_clear_card(self):
+        info = dict(drive="X", state="clear", guid="mock", volume_id="id", boot_id="b", boot_hash="hash")
+        request = dict(op="force_mark", confirmed=True, risk_accepted=True, running_from_card=False, card=info)
+        with patch("card_diagnostics._admin", return_value=True) as admin:
+            for changes in ({"risk_accepted": False}, {"risk_accepted": "true"}, {"risk_accepted": 1},
+                            {"running_from_card": True}, {"card": {**info, "state": "damaged"}},
+                            {"card": {**info, "boot_hash": ""}}, {"confirmed": False}):
+                self.assertFalse(engine.reply({**request, **changes})["ok"])
+            for field in ("confirmed", "risk_accepted", "running_from_card"):
+                self.assertFalse(engine.reply({k: v for k, v in request.items() if k != field})["ok"])
+            for admin.return_value in (None, False):
+                self.assertFalse(engine.reply(request)["ok"])
+            self.reader.mark.assert_not_called()
+            admin.return_value = True
+            self.assertTrue(engine.reply(request)["ok"])
+            self.reader.mark.assert_called_once_with(info, engine.BACKUPS, allow_unlocked=True)
+            self.reader.mark.reset_mock()
+            self.assertTrue(engine.reply({**request, "op": "mark"})["ok"])
+            self.reader.mark.assert_called_once_with(info, engine.BACKUPS)
+        self.reader.clear.assert_not_called()
+        self.reader.file_root.assert_not_called()
+
     def test_card_mutations_require_confirmation(self):
-        for op in ("mark", "clear", "apply"):
+        for op in ("mark", "clear", "apply", "force_mark"):
             for options in ({}, {"confirmed": False}, {"confirmed": "true"}):
                 with self.subTest(op=op, options=options), self.assertRaises(ValueError):
                     engine.execute(dict(op=op, card={"state": "clear"}, **options))

@@ -161,7 +161,7 @@ def execute(job):
         return read_version()
     if op == "camera":
         return camera(job)
-    if op in ("mark", "clear", "apply") and job.get("confirmed") is not True:
+    if op in ("mark", "clear", "apply", "force_mark") and job.get("confirmed") is not True:
         raise ValueError("需要在窗口中确认操作。")
     if op == "cards":
         return {"items": card.list_cards()}
@@ -170,6 +170,11 @@ def execute(job):
         return card.inspect(info, BACKUPS)
     if op == "mark":
         return card.mark(info, BACKUPS)
+    if op == "force_mark":
+        from card_diagnostics import _admin, force_context
+        if job.get("risk_accepted") is not True or not force_context(job, _admin()):
+            raise ValueError("需要在窗口中确认操作。")
+        return card.mark(info, BACKUPS, allow_unlocked=True)
     if op == "clear":
         backup = Path(job['backup']) if job.get('backup') else None
         return card.clear(info, BACKUPS, backup=backup, allow_unbacked=job.get("unbacked") is True)
@@ -187,7 +192,7 @@ def reply(request):
     try:
         result = {"ok": True, "data": execute(request)}
     except Exception as exc:
-        if isinstance(request, dict) and request.get("op") in ("cards", "inspect", "mark", "clear", "plan", "apply"):
+        if isinstance(request, dict) and request.get("op") in ("cards", "inspect", "mark", "clear", "plan", "apply", "force_mark"):
             from card_diagnostics import explain
             report = explain(request, exc, MANIFEST.stem)
             if report is not None:

@@ -6,7 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -68,7 +68,7 @@ class PrivateErrors:
 class Kernel:
     """Only a fixed 24-sector bytearray and a ctypes buffer are accessible."""
 
-    def __init__(self, errors, original=ORIGINAL):
+    def __init__(self, errors, original=ORIGINAL, *, allow_unlocked=False):
         self.errors = errors
         self.data = bytearray(original)
         self.buffer = ctypes.create_string_buffer(boot.SIZE)
@@ -78,9 +78,15 @@ class Kernel:
         self.pos = 0
         self.writes, self.flushes = [], []
         self.locked = False
+        self.lock_errors = []
+        self.allow_unlocked = allow_unlocked
+        self.io = []
+        self.before_read = None
+        self.access = []
         self.corrupt_verify = False
         self.backup_guid = OTHER
         self.card_guid = GUID
+        self.volume_serial = 81
         self.extent = dict(disk=META["disk"], start=META["offset"], length=META["partition_bytes"])
         self.count = 1
         # Unlike a bound Python method, this callable accepts argtypes and restype.
@@ -108,15 +114,19 @@ class Kernel:
     def serial(self, guid, label, length, out, *args):
         if not self.event("serial"):
             return 0
-        out._obj.value = 81
+        out._obj.value = self.volume_serial
         return 1
 
     def CreateFileW(self, path, access, share, flags, disposition, mode, template):
+        self.access.append(access)
         return 42 if self.event("open") else win.INVALID_HANDLE
 
     def DeviceIoControl(self, handle, op, inp, n, out, length, used, overlap):
         if op == win.FSCTL_LOCK_VOLUME:
             self.locked = self.event("lock")
+            if self.lock_errors:
+                self.errors.set_last_error(self.lock_errors.pop(0))
+                self.locked = False
             return self.locked
         if op != win.IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS:
             raise AssertionError("unexpected volume control")
@@ -149,6 +159,9 @@ class Kernel:
         return n
 
     def ReadFile(self, handle, buf, size, done, overlap):
+        if self.before_read:
+            self.before_read(self)
+        self.io.append(("read", self.pos, size))
         n = self.transfer("read", size, done)
         if n is None:
             return False
@@ -159,8 +172,9 @@ class Kernel:
         return True
 
     def WriteFile(self, handle, buf, size, done, overlap):
-        if not self.locked:
-            raise AssertionError("write without lock")
+        if not self.locked and not (self.allow_unlocked and ("saved",) in self.io):
+            raise AssertionError("unlocked write without explicit opt-in and a completed backup")
+        self.io.append(("write", self.pos, size))
         self.writes.append(self.pos // boot.SECTOR)
         n = self.transfer("write", size, done)
         if n is None:
@@ -169,6 +183,7 @@ class Kernel:
         return True
 
     def FlushFileBuffers(self, handle):
+        self.io.append(("flush",))
         self.flushes.append(self.pos // boot.SECTOR)
         return self.event("flush")
 
@@ -191,6 +206,7 @@ class VolumeErrors(unittest.TestCase):
         self.enterContext(patch.object(win, "os", SimpleNamespace(name="nt")))
         self.enterContext(patch.object(card_files, "os", SimpleNamespace(name="nt")))
         self.enterContext(patch.object(win, "bind_win32", side_effect=lambda: self.api))
+        self.sleep = self.enterContext(patch("time.sleep"))
         self.meta = self.enterContext(patch.object(win, "metadata", return_value=META))
         self.enterContext(patch.object(subprocess, "run", side_effect=AssertionError("process launch")))
         self.enterContext(patch.object(card, "_find_backup", return_value=None))
@@ -200,16 +216,19 @@ class VolumeErrors(unittest.TestCase):
         self.load = self.enterContext(patch.object(boot, "load_backup", return_value=ORIGINAL))
         self.api = Kernel(self.errors)
 
-    def exercise(self, restoring=False, unbacked=False):
+    def selected_card(self):
         data = bytes(self.api.data)
         identity = {**IDENTITY, "geometry": boot.regions(data, IDENTITY)}
-        row = dict(
+        return dict(
             drive="X",
             guid=GUID,
             volume_id=card._selection(IDENTITY, GUID, 81),
             boot_id=card._hash(identity),
             boot_hash=boot.digest(boot.canonical(data)),
         )
+
+    def exercise(self, restoring=False, unbacked=False):
+        row = self.selected_card()
         if restoring:
             return card.clear(
                 row, "fixture", backup=None if unbacked else "original.json", allow_unbacked=unbacked
@@ -279,7 +298,7 @@ class VolumeErrors(unittest.TestCase):
             ("open", 1, "open_write", 19, False),
             ("open", 1, "open_read", 5, False),
             ("extents", 1, "extents", 87, True),
-            ("lock", 1, "lock", 32, True),
+            ("lock", 1, "lock", 1, True),
             ("allocate", 1, "allocate", 8, True),
         ):
             with self.subTest(stage=stage, event=event, number=number):
@@ -297,6 +316,347 @@ class VolumeErrors(unittest.TestCase):
                 if opened:
                     self.assertEqual(k.events[-1], "close")
                     self.assertEqual(err.details["physical"], 4096)
+
+    def test_lock_retry_then_mark_and_restore_preserve_backup_identity(self):
+        self.assertEqual(win.LOCK_DELAYS, (0.2, 0.4, 0.8, 1.2, 1.6))
+        expected = {**IDENTITY, "geometry": boot.regions(ORIGINAL, IDENTITY)}
+        for restore in (False, True):
+            with self.subTest(restore=restore):
+                k = self.api = Kernel(self.errors, MARKED if restore else ORIGINAL)
+                k.lock_errors = [5, 32, 33, 170, 5]
+                self.sleep.reset_mock()
+                result = self.exercise(restore)
+                self.assertEqual(self.sleep.call_args_list, [call(t) for t in win.LOCK_DELAYS])
+                self.assertEqual(result["lock_attempts"], 6)
+                self.assertEqual(result["boot_id"], card._hash(expected))
+                self.assertEqual(k.events.count("open"), 1)
+                self.assertEqual(k.events.count("close"), 1)
+                checks = [e for e in k.events if e in ("extents", "lock", "read")]
+                self.assertEqual(checks, ["extents"] + ["lock"] * 6 + ["extents", "read", "read"])
+                self.assertEqual(k.writes, SECTORS)
+                self.assertEqual(k.flushes, SECTORS)
+                self.assertEqual(k.data, ORIGINAL if restore else MARKED)
+                self.assertFalse(k.locked)
+        self.save.assert_called_once_with(self.backup, ORIGINAL, expected)
+        self.load.assert_called_once_with(self.backup, expected)
+
+    def test_lock_retry_stops_at_budget_or_first_permanent_failure(self):
+        for codes in ([5] * 6, [5, 32, 1167], [33, 19], [1], [87], [0]):
+            with self.subTest(codes=codes):
+                k = self.api = Kernel(self.errors)
+                k.lock_errors = codes.copy()
+                self.sleep.reset_mock()
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.exercise()
+                error = cm.exception
+                self.assertEqual((error.stage, error.code, error.attempted), ("lock", codes[-1], False))
+                self.assertEqual(error.details["lock_attempts"], len(codes))
+                self.assertEqual(error.details["lock_errors"], codes)
+                delays = win.LOCK_DELAYS[: len(codes) - 1]
+                self.assertEqual(self.sleep.call_args_list, [call(t) for t in delays])
+                self.assertEqual(k.events.count("open"), 1)
+                self.assertEqual(k.events.count("close"), 1)
+                self.assertNotIn("read", k.events)
+                self.assertFalse(k.writes or k.flushes or k.locked)
+                self.save.assert_not_called()
+
+    def test_reported_readonly_does_not_retry_lock(self):
+        self.meta.return_value = {**META, "readonly": True}
+        self.api.lock_errors = [5]
+        with self.assertRaises(win.VolumeError) as cm:
+            self.exercise()
+        self.assertEqual(cm.exception.details["lock_errors"], [5])
+        self.assertTrue(cm.exception.details["readonly"])
+        self.assertEqual(self.api.events.count("lock"), 1)
+        self.assertFalse(self.api.writes)
+        self.sleep.assert_not_called()
+
+    def test_changed_medium_while_waiting_stops_before_backup(self):
+        def replace_card(_delay, change):
+            k = self.api
+            if change == "extent":
+                k.extent["disk"] += 1
+            else:
+                # Change both serials or just boot code; keep both exFAT checksums valid.
+                offset = 100 if change == "serial" else 160
+                for base in (0, boot.REGION):
+                    k.data[base + offset] ^= 1
+                k.data[:] = boot.fix_checksums(k.data)
+                boot.check_boot(k.data, IDENTITY)
+
+        for change in ("extent", "serial", "boot_code"):
+            with self.subTest(change=change):
+                k = self.api = Kernel(self.errors)
+                k.lock_errors = [5]
+                self.sleep.side_effect = lambda t, reason=change: replace_card(t, reason)
+                with self.assertRaises(ValueError):
+                    self.exercise()
+                self.assertEqual(k.events.count("lock"), 2)
+                self.assertEqual(k.events[-1], "close")
+                self.assertFalse(k.writes or k.flushes or k.locked)
+                self.save.assert_not_called()
+
+    def test_non_lock_failures_are_never_retried(self):
+        for event in ("open", "extents", "read", "write", "flush"):
+            with self.subTest(event=event):
+                k = self.api = Kernel(self.errors)
+                k.fail, k.code = (event, 1), 5
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.exercise()
+                self.assertEqual(cm.exception.code, 5)
+                self.assertEqual(k.events.count(event), 1)
+                self.assertEqual(k.events.count("open"), 1)
+                self.assertEqual(k.writes, [12] if event in ("write", "flush") else [])
+                self.sleep.assert_not_called()
+
+    def unlocked_fixture(self, failures=(5,) * 6):
+        k = self.api = Kernel(self.errors, allow_unlocked=True)
+        k.lock_errors = list(failures)
+        self.save.reset_mock()
+        self.load.reset_mock()
+        self.save.side_effect = lambda path, data, identity: k.io.append(("saved",))
+        return k
+
+    def confirmed_mark(self):
+        return card.mark(self.selected_card(), "fixture", allow_unlocked=True)
+
+    def test_unlocked_requires_writable_request_and_separate_backup(self):
+        for write, backup, opt_in in (
+            (False, None, True),
+            (True, None, True),
+            (False, self.backup, True),
+            (True, self.backup, 1),
+        ):
+            with self.assertRaises(ValueError):
+                with win.open_volume("X", write, backup, allow_unlocked=opt_in):
+                    self.fail("missing write request or backup")
+        self.assertFalse(self.api.events)
+        self.api.backup_guid = GUID
+        with self.assertRaises(ValueError):
+            self.confirmed_mark()
+        self.assertNotIn("open", self.api.events)
+        self.save.assert_not_called()
+
+    def test_unlocked_volume_not_writable_before_backup_verification(self):
+        k = self.api
+        k.lock_errors = [1]
+        with win.open_volume("X", True, self.backup, allow_unlocked=True) as (volume, identity):
+            self.assertEqual(volume.lock_mode, "unlocked")
+            self.assertEqual(volume.lock_attempts, 1)
+            self.assertEqual(identity, IDENTITY)
+            with self.assertRaises(ValueError):
+                volume.write(ORIGINAL[:boot.SECTOR])
+            with self.assertRaises(ValueError):
+                volume.flush()
+            self.assertFalse(volume.write_attempted)
+        self.assertFalse(k.io)
+        self.assertEqual(k.events[-2:], ["free", "close"])
+
+    def test_default_mark_restore_and_clear_never_fall_back(self):
+        for restoring, unbacked in ((False, False), (True, False), (True, True)):
+            with self.subTest(restoring=restoring, unbacked=unbacked):
+                k = self.api = Kernel(self.errors, MARKED if restoring else ORIGINAL)
+                k.lock_errors = [5] * 6
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.exercise(restoring, unbacked)
+                self.assertEqual((cm.exception.stage, cm.exception.code), ("lock", 5))
+                self.assertFalse(k.io)
+                self.assertEqual(k.events[-1], "close")
+                self.save.assert_not_called()
+                self.load.assert_not_called()
+
+    def test_confirmed_mark_still_prefers_lock_after_transient_busy(self):
+        for failures in ([], [5, 32]):
+            with self.subTest(failures=failures):
+                k = self.api = Kernel(self.errors)
+                k.lock_errors = failures.copy()
+                result = self.confirmed_mark()
+                self.assertEqual(result["lock_mode"], "locked")
+                self.assertEqual(result["lock_attempts"], len(failures) + 1)
+                self.assertEqual(k.events.count("read"), 2)
+                self.assertEqual(k.writes, SECTORS)
+                self.assertEqual(k.data, MARKED)
+
+    def test_unlocked_mark_backs_up_and_checks_every_sector(self):
+        full = ("read", 0, boot.SIZE)
+        expected = {**IDENTITY, "geometry": boot.regions(ORIGINAL, IDENTITY)}
+        for failures in ([1], [50], [5] * 6, [32, 33, 170, 5, 32, 33]):
+            with self.subTest(failures=failures):
+                k = self.unlocked_fixture(failures)
+                result = self.confirmed_mark()
+                self.assertEqual(result["lock_mode"], "unlocked")
+                self.assertEqual(result["lock_attempts"], len(failures))
+                self.assertEqual(result["state"], "marked")
+                self.assertEqual(result["boot_id"], card._hash(expected))
+                self.save.assert_called_once_with(self.backup, ORIGINAL, expected)
+                self.load.assert_called_once_with(self.backup, expected)
+                self.assertEqual(k.access, [0xC0000000])
+                self.assertGreaterEqual(k.events.count("extents"), 2)
+                self.assertEqual(k.writes, SECTORS)
+                self.assertEqual(k.flushes, SECTORS)
+                self.assertEqual(k.data, MARKED)
+                self.assertEqual(k.events[-3:], ["read", "free", "close"])
+                self.assertEqual(k.io[k.io.index(("saved",)) + 1], full)
+                for sector in SECTORS:
+                    offset = sector * boot.SECTOR
+                    i = k.io.index(("write", offset, boot.SECTOR))
+                    self.assertEqual(k.io[i - 1], full)
+                    self.assertEqual(k.io[i + 1], ("flush",))
+                    self.assertEqual(k.io[i + 2], full)
+                    self.assertEqual(k.io[i + 3], full)
+                self.assertEqual(k.io[-1], full)
+
+    def test_unlocked_mark_requires_explicit_writable_flag(self):
+        for readonly in (True, None, 0):
+            with self.subTest(readonly=readonly):
+                self.meta.return_value = {**META, "readonly": readonly}
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                self.assertEqual(cm.exception.stage, "metadata")
+                self.assertFalse(cm.exception.attempted)
+                self.assertNotIn("open", self.api.events)
+                self.save.assert_not_called()
+
+    def test_unlocked_mark_refuses_device_errors(self):
+        for code in (0, 19, 21, 23, 31, 87, 1117, 1167):
+            with self.subTest(code=code):
+                failures = [5, code]
+                k = self.api = Kernel(self.errors)
+                k.lock_errors = failures.copy()
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                e = cm.exception
+                self.assertEqual((e.stage, e.code, e.attempted), ("lock", failures[-1], False))
+                self.assertEqual(e.details["lock_errors"], failures)
+                self.assertEqual(e.details["lock_attempts"], len(failures))
+                self.assertFalse(k.io)
+                self.save.assert_not_called()
+
+    def test_unlocked_extent_change_while_waiting_stops_before_backup(self):
+        k = self.unlocked_fixture()
+        self.sleep.side_effect = lambda _: k.extent.update(disk=META["disk"] + 1)
+        with self.assertRaises(ValueError):
+            self.confirmed_mark()
+        self.assertFalse(k.io)
+        self.save.assert_not_called()
+        self.assertEqual(k.events[-1], "close")
+
+    def test_unlocked_permission_cannot_override_open_or_extent_failures(self):
+        for event, stage in (("open", "open_write"), ("extents", "extents")):
+            with self.subTest(event=event):
+                k = self.api = Kernel(self.errors)
+                k.fail, k.code = (event, 1), 5
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                self.assertEqual((cm.exception.stage, cm.exception.code), (stage, 5))
+                self.assertNotIn("lock", k.events)
+                self.assertFalse(k.io)
+                self.save.assert_not_called()
+
+    def test_unlocked_backup_failure_prevents_all_writes(self):
+        k = self.unlocked_fixture()
+        err = PermissionError("fixture")
+        err.winerror = 5
+        self.save.side_effect = err
+        with self.assertRaises(win.VolumeError) as cm:
+            self.confirmed_mark()
+        e = cm.exception
+        self.assertEqual((e.stage, e.code, e.attempted), ("backup_save", 5, False))
+        self.assertFalse(k.writes or k.flushes)
+        self.assertEqual(k.data, ORIGINAL)
+        self.assertEqual(k.events[-2:], ["free", "close"])
+
+    def test_unlocked_backup_mismatch_or_remapped_card_prevents_all_writes(self):
+        for change in ("wrong_backup", "guid", "serial"):
+            with self.subTest(change=change):
+                k = self.unlocked_fixture()
+
+                def read_saved(path, identity, mode=change, api=k):
+                    if mode == "wrong_backup":
+                        other = bytearray(ORIGINAL)
+                        other[106] ^= 1
+                        return bytes(other)
+                    if mode == "guid":
+                        api.card_guid = OTHER
+                    else:
+                        api.volume_serial += 1
+                    return ORIGINAL
+
+                self.load.side_effect = read_saved
+                with self.assertRaises(win.VolumeError if change == "wrong_backup" else ValueError) as cm:
+                    self.confirmed_mark()
+                if change == "wrong_backup":
+                    self.assertEqual(cm.exception.stage, "backup_verify")
+                    self.assertFalse(cm.exception.attempted)
+                self.assertFalse(k.writes or k.flushes)
+                self.assertEqual(k.data, ORIGINAL)
+                self.assertEqual(k.events[-2:], ["free", "close"])
+
+    def test_unlocked_changed_during_backup_including_mutable_bytes_aborts(self):
+        for offset in (106, 107, 112, boot.REGION + 112, boot.SIZE - 1):
+            with self.subTest(offset=offset):
+                k = self.unlocked_fixture()
+
+                def change_after_backup(api, index=offset):
+                    if api.io and api.io[-1] == ("saved",):
+                        api.data[index] ^= 1
+
+                k.before_read = change_after_backup
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                self.assertFalse(cm.exception.attempted)
+                self.assertEqual(cm.exception.stage, "changed")
+                self.assertEqual(cm.exception.details["backup"], "saved")
+                self.assertFalse(k.writes or k.flushes)
+                self.assertEqual(k.events[-2:], ["free", "close"])
+
+    def test_unlocked_change_detected_immediately_at_first_flush_readback(self):
+        k = self.unlocked_fixture()
+        k.corrupt_verify = True
+        with self.assertRaises(win.VolumeError) as cm:
+            self.confirmed_mark()
+        self.assertEqual((cm.exception.stage, cm.exception.attempted), ("changed", True))
+        self.assertEqual(k.writes, [12])
+        self.assertEqual(k.io[-2:], [("flush",), ("read", 0, boot.SIZE)])
+
+    def test_unlocked_change_between_writes_and_during_final_check(self):
+        # The mutable VolumeFlags byte is deliberately excluded by canonical().
+        for written in (1, 2, 3, 4):
+            with self.subTest(written=written):
+                k = self.unlocked_fixture()
+
+                def change_after_verification(api, count=written):
+                    if len(api.writes) == count and api.io[-1][0] == "read":
+                        api.data[106] ^= 1
+
+                k.before_read = change_after_verification
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                self.assertTrue(cm.exception.attempted)
+                self.assertEqual(cm.exception.stage, "verify" if written == 4 else "changed")
+                self.assertEqual(cm.exception.details["backup"], "saved")
+                self.assertEqual(k.writes, SECTORS[:written])
+                self.assertEqual(k.flushes, k.writes)
+                self.assertEqual(k.events[-2:], ["free", "close"])
+
+    def test_unlocked_failures_preserve_progress_and_stop_without_replay(self):
+        for event, count, code in (("write", 2, 5), ("flush", 3, 1117)):
+            with self.subTest(event=event):
+                k = self.unlocked_fixture()
+                k.fail, k.code = (event, count), code
+                with self.assertRaises(win.VolumeError) as cm:
+                    self.confirmed_mark()
+                e = cm.exception
+                self.assertEqual((e.stage, e.code, e.attempted), (event, code, True))
+                self.assertEqual(e.offset, SECTORS[count - 1] * boot.SECTOR)
+                self.assertEqual(e.details["backup"], "saved")
+                self.assertEqual(e.details["lock_attempts"], 6)
+                self.assertEqual(e.details["lock_errors"], [5] * 6)
+                self.assertEqual(e.details["lock_mode"], "unlocked")
+                self.assertEqual(k.writes, SECTORS[:count])
+                self.assertEqual(k.flushes, SECTORS[: count - (event == "write")])
+                self.assertEqual(k.events[-2:], ["free", "close"])
+                self.save.assert_called_once()
 
     def test_metadata_and_serial_fail_before_open(self):
         for error in (subprocess.TimeoutExpired("fixture", 1), OSError("fixture")):
