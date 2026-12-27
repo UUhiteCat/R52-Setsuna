@@ -2,6 +2,10 @@
 
 # R52 CrazyLantern V7.4.3
 
+> **Windows 安装助手测试版 · ForceMark 1**　[下载测试版 EXE](https://raw.githubusercontent.com/UUhiteCat/R52-Setsuna/installer-beta/beta/CrazyLantern-R52-V7.4.3-ForceMark1-Win64.exe) · [测试说明](beta/README.md) · [SHA-256](beta/SHA256SUMS.txt)
+>
+> 请选择已备份的存储卡进行测试。下方 Release 链接提供正式版。
+
 CrazyLantern 是一款免费的存储卡插件，适用于 **Canon EOS R5 Mark II，佳能固件 1.3.2**。插件从存储卡启动，相机保留原厂固件。
 
 **[版本更新日志](CHANGELOG.md)** · [下载最新版](https://github.com/UUhiteCat/R52-Setsuna/releases/latest) · [功能介绍](docs/0-功能介绍.md)
