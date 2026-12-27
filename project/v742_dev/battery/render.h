@@ -11,7 +11,7 @@ enum {
     LCD_X = 508, LCD_Y = 50, SLOT_X = 356, SLOT_Y = 20
 };
 static void *layers[2];
-static uint32_t snapshot;
+static uint32_t snapshot, activation, painted;
 
 /* Resolve palette indices rather than passing RGB values as tokens.
  * Use only neutral colors so changing the camera theme cannot tint the
@@ -46,7 +46,9 @@ static unsigned shades(void)
         }
     }
     cached = palette + 1;
-    colors = black && gray ? black << 8 | gray << 16 | light << 24 : 0;
+    /* A palette without a usable midtone still supports white on black.
+     * Index 1 in the gray slot selects the monochrome charge gauge. */
+    colors = black ? black << 8 | (gray ? gray : 1) << 16 | light << 24 : 0;
     return colors;
 }
 
@@ -59,9 +61,11 @@ static void draw(void *r, void *user, int x, int y, int w, int h)
         return;
     Clip clip = {x < 0 ? 0 : x, y < 0 ? 0 : y,
                  w > WIDTH - x ? WIDTH : x + w, h > HEIGHT - y ? HEIGHT : y + h};
+    unsigned generation = __atomic_load_n(&activation, __ATOMIC_ACQUIRE);
     unsigned state = __atomic_load_n(&snapshot, __ATOMIC_ACQUIRE);
     unsigned level = state & 255;
-    uint8_t ink[] = {0, state >> 16, state >> 24, 1};
+    uint8_t gray = state >> 16, black = state >> 8;
+    uint8_t ink[] = {0, gray == 1 ? black : gray, state >> 24, 1};
     unsigned split = (BODY * level + 50) / 100;
     /* Center the visible strokes of narrower 1s. For 100, use three
      * separate cell origins at x = 4, 15 and 28. */
@@ -75,11 +79,13 @@ static void draw(void *r, void *user, int x, int y, int w, int h)
             static const uint8_t inset[HEIGHT / 2] = {5, 3, 2, 1, 1};
             unsigned row = j < HEIGHT / 2 ? j : HEIGHT - 1 - j;
             unsigned margin = inset[row];
+            /* Monochrome uses a thin white gauge below the glyphs. */
+            uint8_t filled = gray == 1 && j == 21 ? 1 : black;
             for (unsigned i = 0; i < BODY; ++i)
-                line[i] = i < margin || i >= BODY - margin ? 0 : i < split ? state >> 8 : ink[1];
+                line[i] = i < margin || i >= BODY - margin ? 0 : i < split ? filled : ink[1];
             line[44] = 0;
-            line[45] = line[46] = row >= 8 ? ink[1] : 0;
-            line[47] = row >= 9 ? ink[1] : 0;
+            line[45] = line[46] = row >= 8 ? gray : 0;
+            line[47] = row >= 9 ? gray : 0;
 
             if (row >= 4) {
                 unsigned n = level;
@@ -117,6 +123,9 @@ static void draw(void *r, void *user, int x, int y, int w, int h)
             battery_clip_fill(r, first, top, i - first, j - top, CLEAR | c, &clip);
         }
     }
+    /* Activation may be asynchronous. A paint on the current display
+     * suffices, even if the other display never requests a repaint. */
+    __atomic_store_n(&painted, generation, __ATOMIC_RELEASE);
 }
 
 static void hide(void)
@@ -141,9 +150,12 @@ static int place(int evf)
         x += SLOT_X;
         y += SLOT_Y;
     }
-    /* Check the raw region origin recorded by sqr_region_create. */
+    /* The constructor already placed both regions on the LCD. Avoid
+     * moving them during initial activation or a retry on the same display. */
     for (int i = 0; i < 2; ++i) {
         void *r = layers[i];
+        if (READ((uintptr_t)r + 0x14, int) == x && READ((uintptr_t)r + 0x18, int) == y)
+            continue;
         FN(0xe0b93c90, unsigned (*)(void *, int, int))(r, x, y);
         if (READ((uintptr_t)r + 0x14, int) != x || READ((uintptr_t)r + 0x18, int) != y)
             return 0;
@@ -151,9 +163,13 @@ static int place(int evf)
     return 1;
 }
 
-static int display(unsigned state)
+static void display(unsigned state)
 {
     __atomic_store_n(&snapshot, state, __ATOMIC_RELEASE);
+    if (!face.visible) {
+        unsigned next = __atomic_load_n(&activation, __ATOMIC_RELAXED) + 1;
+        __atomic_store_n(&activation, next, __ATOMIC_RELEASE);
+    }
     for (int i = 0; i < 2; ++i) {
         if (!face.visible) {
             FN(0xe0b93f40, unsigned (*)(void *))(layers[i]);
@@ -162,5 +178,4 @@ static int display(unsigned state)
         }
     }
     face.visible = 1;
-    return READ((uintptr_t)layers[0] + 8, unsigned) && READ((uintptr_t)layers[1] + 8, unsigned);
 }

@@ -78,19 +78,18 @@ static int shooting(uintptr_t region)
 
 static void update(const Property *property)
 {
-    uint32_t before = hud.level;
+    uint64_t now = FN(0xe139d440, uint64_t (*)(void))();
     uint32_t sample = __atomic_load_n(&report_sample, __ATOMIC_ACQUIRE);
     static uint32_t consumed;
     if (property && property->id == BATTERY_REPORT) {
         hud.level = percentage(property);
-        hud.last_report = FN(0xe139d440, uint64_t (*)(void))();
+        hud.last_report = now;
     } else if (sample != consumed) {
         hud.level = sample & 255;
-        hud.last_report = FN(0xe139d440, uint64_t (*)(void))();
-    } else if (before <= 100) {
+        hud.last_report = now;
+    } else if (hud.level <= 100) {
         /* Expire a lost report stream. The same microsecond counter is
          * already used in the original CtrlSrv client and in DGO. */
-        uint64_t now = FN(0xe139d440, uint64_t (*)(void))();
         if (now - hud.last_report >= 120000000)
             hud.level = UNKNOWN;
     }
@@ -98,11 +97,12 @@ static void update(const Property *property)
     uintptr_t window = READ(0x1054d8, uintptr_t);
     uintptr_t region = live_region(window);
     unsigned live = shooting(region);
-    __atomic_store_n(&report_wanted, live, __ATOMIC_RELEASE);
+    unsigned status = OFF;
     if (region || window != face.owner)
-        sync_icon(region ? window : 0, live);
+        status = sync_icon(region ? window : 0, live, now);
     else
         hide();
+    __atomic_store_n(&report_status, live ? status : OFF, __ATOMIC_RELEASE);
 }
 
 static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *aux)

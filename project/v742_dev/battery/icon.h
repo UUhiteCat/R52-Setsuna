@@ -2,11 +2,12 @@
  * indicators. The camera still controls its visibility and warnings. */
 #define ITEM FN(0xe0b85cf0, uintptr_t (*)(uintptr_t, unsigned))
 #define PAINT FN(0xe0b85e60, void (*)(uintptr_t))
-enum { ICON = 0x080c0e00, EMPTY = 0x50000000, LOW = 10 };
+enum { ICON = 0x080c0e00, EMPTY = 0x50000000, LOW = 10, RETRY = 2000000 };
 
 static struct {
     uintptr_t owner, bitmap;
-    uint32_t id, original, saved, evf, blocked, visible;
+    uint64_t retry;
+    uint32_t id, original, saved, evf, visible;
 } face;
 
 #include "render.h"
@@ -93,83 +94,96 @@ static void restore(void)
     PAINT(face.owner);
 }
 
-static void sync_icon(uintptr_t window, int live)
+/* A missed lookup or a slow display at startup is not a permanent
+ * failure. Avoid scanning all widgets on every property notification. */
+static enum BatteryStatus sync_icon(uintptr_t window, int live, uint64_t now)
 {
     if (face.owner != window) {
         hide();
         face.owner = window;
-        face.id = face.saved = face.blocked = 0;
+        face.id = face.saved = face.retry = 0;
     }
     if (!window || !valid((uintptr_t)layers[0]) || !valid((uintptr_t)layers[1]))
-        return;
+        return NO_LAYER;
     if (!live || hud.level <= LOW || hud.level > 100) {
         restore();
-        if (!face.id)
-            face.blocked = 0;
-        return;
+        face.retry = 0;
+        return hud.level <= LOW ? LOW_CHARGE : NO_REPORT;
     }
     unsigned evf = FN(0xe064e020, unsigned (*)(void))() == 1;
     if (face.evf != evf) {
         restore();
         if (face.saved)
-            return;
+            return WRITE_FAILED;
         face.evf = evf;
-        face.id = face.blocked = 0;
-    }
-    if (face.blocked) {
-        restore();
-        return;
+        face.id = face.retry = 0;
     }
     if (!face.id) {
+        if (now < face.retry)
+            return NO_MATCH;
         locate();
         if (!face.id) {
-            face.blocked = 1;
-            return;
+            face.retry = now + RETRY;
+            return NO_MATCH;
         }
+        face.retry = 0;
     }
     if (ITEM(window, face.id) != face.bitmap || !position(face.id)) {
         restore();
         if (!face.saved)
             face.id = 0;
-        return;
+        return NO_MATCH;
     }
     unsigned icon = word(face.id, ICON);
-    /* Also check after a menu, low charge or INFO interval, when the
-     * previous resource was already restored. */
+    /* Keep the original token across warnings. Never adopt a replacement
+     * as the normal battery just because the dimensions happen to match. */
     if (icon != face.original && !(face.saved && icon == EMPTY)) {
         restore();
-        face.blocked = 1;
-        return;
+        return SYSTEM_ICON;
     }
     if (!word(face.id, 1)) {
         restore();
-        return;
+        return HIDDEN;
     }
     unsigned colors = shades();
-    if (!colors || (!face.visible && !place(evf))) {
+    if (!colors) {
         restore();
-        return;
+        return NO_INK;
     }
     unsigned state = colors | hud.level;
-    if (face.visible && icon == EMPTY && __atomic_load_n(&snapshot, __ATOMIC_RELAXED) == state)
-        return;
+    if (face.visible && __atomic_load_n(&painted, __ATOMIC_ACQUIRE) !=
+                        __atomic_load_n(&activation, __ATOMIC_RELAXED)) {
+        if (now < face.retry)
+            return AWAIT_PAINT;
+        hide();
+    }
+    if (!face.visible) {
+        if (now < face.retry)
+            return WRITE_FAILED;
+        if (!place(evf))
+            return MOVE_FAILED;
+        face.retry = now + RETRY;
+        display(state);
+        return AWAIT_PAINT;
+    }
+
+    /* Only now do we know a native paint handler actually ran. Keep
+     * Canon's bitmap intact through registration and delayed activation. */
+    face.retry = 0;
     if (icon != EMPTY) {
         face.saved = icon;
         unsigned rc = replace_image(EMPTY);
         unsigned after = word(face.id, ICON);
         if (rc || after != EMPTY) {
-            /* If readback failed immediately after our write, undo that
-             * write in the same GUI callback. A changed token wins. */
             if (!rc && !after)
                 replace_image(icon);
-            face.blocked = 1;
             restore();
-            return;
+            face.retry = now + RETRY;
+            return WRITE_FAILED;
         }
         PAINT(window);
     }
-    if (!display(state)) {
-        face.blocked = 1;
-        restore();
-    }
+    if (icon != EMPTY || __atomic_load_n(&snapshot, __ATOMIC_RELAXED) != state)
+        display(state);
+    return (uint8_t)(colors >> 16) == 1 ? MONOCHROME : GRAYSCALE;
 }

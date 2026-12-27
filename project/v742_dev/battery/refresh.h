@@ -1,6 +1,36 @@
 /* OGSettings is the sole property reader. Pass only the sample and its
  * sequence number to CtrlSrv. Never keep a firmware-owned data pointer. */
-static uint32_t report_wanted, report_sample;
+enum BatteryStatus {
+    OFF, NO_REPORT, LOW_CHARGE, NO_LAYER, NO_MATCH, SYSTEM_ICON, HIDDEN,
+    NO_INK, MOVE_FAILED, AWAIT_PAINT, WRITE_FAILED, GRAYSCALE, MONOCHROME
+};
+static uint32_t report_status, report_sample;
+
+/* One optional troubleshooting sample after a full idle refresh interval.
+ * Only the worker touches the card, and only a four-byte request on the
+ * selected drive can be replaced. The response is not another request. */
+static __attribute__((noinline)) void diagnose(unsigned status)
+{
+    extern const volatile uint32_t volume_receipt[];
+    extern int photo_card_load(const char *, void *, uint32_t);
+    extern int photo_card_save(const char *, const void *, uint32_t);
+    static const char codes[][4] = {
+        "OFF ", "DATA", "LOW!", "REGN", "FIND", "ICON", "HIDE",
+        "INK!", "MOVE", "WAIT", "SWAP", "GRAY", "MONO"
+    };
+    static unsigned checked;
+    if (checked)
+        return;
+    unsigned drive = volume_receipt[5];
+    if (drive != 'A' && drive != 'B')
+        return;
+    checked = 1;
+    static char path[] = "?:/CFG/BATT.DBG";
+    path[0] = drive;
+    uint32_t marker;
+    if (photo_card_load(path, &marker, 4) && marker == 0x3f323552) /* R52? */
+        photo_card_save(path, codes[status], 4);
+}
 
 /* A cached report can predate CtrlSrv registration. Read it using the
  * prop_get_value ABI at E124E730. Check the pointer and the entire expected
@@ -79,7 +109,8 @@ static int supports_refresh(void)
 void battery_tick(uint32_t now)
 {
     static uint32_t last, started, pending;
-    if (!__atomic_load_n(&report_wanted, __ATOMIC_ACQUIRE)) {
+    unsigned status = __atomic_load_n(&report_status, __ATOMIC_ACQUIRE);
+    if (!status) {
         pending = started = 0;
         return;
     }
@@ -91,7 +122,10 @@ void battery_tick(uint32_t now)
         pending = 0;
         cached_report(1);
     }
-    if (started && now - last < 10000) return;
+    if (started) {
+        if (now - last < 10000) return;
+        diagnose(status);
+    }
     last = now;
     started = 1;
     if (active) {
