@@ -77,7 +77,8 @@ def _volume_serial(guid):
                       ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR, wintypes.DWORD)
     query.restype = wintypes.BOOL
     serial = wintypes.DWORD()
-    win.check(query(guid, None, 0, ctypes.byref(serial), None, None, None, 0))
+    win.checked("identify", "GetVolumeInformationW", query,
+                guid, None, 0, ctypes.byref(serial), None, None, None, 0)
     return serial.value
 
 
@@ -96,6 +97,7 @@ def list_cards():
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
         raise OSError("获取存储卡信息失败，请重新插入读卡器后刷新。") from exc
     items = []
+    first_error = None
     for row in rows:
         identity = {"mode": "usb_exfat", **{k: row[k] for k in _IDENTITY}}
         if not (row["serial"] or row["disk_id"]) or row["offset"] % boot.SECTOR:
@@ -104,11 +106,15 @@ def list_cards():
         try:
             guid = _volume_name(drive)
             selection = _selection(identity, guid, _volume_serial(guid))
-        except OSError:
-            continue  # The card may have been removed while Windows was enumerating.
+        except OSError as exc:
+            if first_error is None:
+                first_error = exc
+            continue  # Still offer the other accessible cards.
         items.append(dict(drive=drive, label=row["label"], disk=row["disk"],
                           capacity=row["capacity"], free=row["free"],
                           guid=guid, volume_id=selection))
+    if not items and first_error is not None:
+        raise first_error
     return sorted(items, key=lambda item: item["drive"])
 
 
@@ -123,25 +129,22 @@ def _open(item, *, write=False, backup=None):
     serial = _volume_serial(guid)
     # open_volume checks the actual volume extent, disk, USB bus, system/boot
     # status, filesystem and sector geometry again, and locks before raw writes.
-    try:
-        with win.open_volume(drive, write, backup) as (handle, identity):
-            # A locked filesystem may refuse mount-point queries. For a raw
-            # write only use the already checked handle and its serial below.
-            if not write and _volume_name(drive).casefold() != guid.casefold():
+    with win.open_volume(drive, write, backup) as (handle, identity):
+        # A locked filesystem may refuse mount-point queries. For a raw
+        # write only use the already checked handle and its serial below.
+        if not write and _volume_name(drive).casefold() != guid.casefold():
+            raise ValueError(_CHANGED)
+        current = handle.read(boot.SIZE)
+        geometry = boot.regions(current, identity)
+        if item["volume_id"] != _selection(identity, guid, serial):
+            raise ValueError(_CHANGED)
+        identity = {**identity, "geometry": geometry}
+        if write or "boot_id" in item:
+            if item.get("boot_id") != _hash(identity):
                 raise ValueError(_CHANGED)
-            current = handle.read(boot.SIZE)
-            geometry = boot.regions(current, identity)
-            if item["volume_id"] != _selection(identity, guid, serial):
-                raise ValueError(_CHANGED)
-            identity = {**identity, "geometry": geometry}
-            if write or "boot_id" in item:
-                if item.get("boot_id") != _hash(identity):
-                    raise ValueError(_CHANGED)
-            if write and item.get("boot_hash") != boot.digest(boot.canonical(current)):
-                raise ValueError("启动区已发生变化，请重新检查卡标记。")
-            yield handle, identity, current, Path(guid)
-    except PermissionError as exc:
-        raise PermissionError("请以管理员身份运行，关闭正在访问此卡的程序，并确认卡未写保护。") from exc
+        if write and item.get("boot_hash") != boot.digest(boot.canonical(current)):
+            raise ValueError("启动区已发生变化，请重新检查卡标记。")
+        yield handle, identity, current, Path(guid)
 
 
 def _backup_target(path, current, identity):
@@ -203,28 +206,57 @@ def inspect(item, backup_dir):
         return info
 
 
+@contextmanager
+def _backup_io(stage):
+    try:
+        yield
+    except OSError as exc:
+        raise win.VolumeError(stage, "PC / CardBackups", getattr(exc, "winerror", None)) from exc
+
+
+def _apply_marker(handle, current, target, identity, backup):
+    # install_plan still enforces 12,23,0,11 ordering and boot-sector readback.
+    try:
+        _, verified = boot.install_plan(current, target, handle)
+        boot.check_boot(verified, identity)
+        if isinstance(handle, win.WinVolume):
+            handle.boot_verified = True
+        return verified
+    except win.VolumeError as exc:
+        exc.details["backup"] = backup
+        raise
+    except (OSError, ValueError) as exc:
+        error = win.VolumeError("verify", "exFAT", getattr(exc, "winerror", None),
+                                attempted=getattr(handle, "write_attempted", None))
+        error.details["backup"] = backup
+        raise error from exc
+
+
 def mark(info, backup_dir):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    path = boot.backup_on_host(Path(backup_dir) / (stamp + ".json"), info["drive"])
-    path.parent.mkdir(parents=True, exist_ok=True)
+    with _backup_io("backup_save"):
+        path = boot.backup_on_host(Path(backup_dir) / (stamp + ".json"), info["drive"])
+        path.parent.mkdir(parents=True, exist_ok=True)
     with _open(info, write=True, backup=path) as (handle, identity, current, _):
         if _describe(info, backup_dir, current, identity)["state"] != "clear":
             raise ValueError("本卡已有标记或启动区异常，请重新检查。")
         target = boot.with_fields(current, (boot.MAGIC, boot.MAGIC))
         boot.check_boot(target, identity)
-        boot.save_backup(path, current, identity)
-        _, verified = boot.install_plan(current, target, handle)
-        boot.check_boot(verified, identity)
+        with _backup_io("backup_save"):
+            boot.save_backup(path, current, identity)
+        verified = _apply_marker(handle, current, target, identity, "saved")
         return {**_describe(info, backup_dir, verified, identity), "backup": str(path)}
 
 
 def clear(info, backup_dir, backup=None, *, allow_unbacked=False):
     """Use an original backup when available. Zeroing must be explicitly chosen."""
     chosen = backup or info.get("backup")
-    path = boot.backup_on_host(Path(chosen), info["drive"]) if chosen else None
+    with _backup_io("backup_read"):
+        path = boot.backup_on_host(Path(chosen), info["drive"]) if chosen else None
     with _open(info, write=True, backup=path) as (handle, identity, current, _):
         if path:
-            target = _backup_target(path, current, identity)
+            with _backup_io("backup_read"):
+                target = _backup_target(path, current, identity)
         elif allow_unbacked:
             # Only a healthy, fully marked card can have its two 19-byte fields
             # cleared without a backup. This is not an original-byte restore.
@@ -235,8 +267,7 @@ def clear(info, backup_dir, backup=None, *, allow_unbacked=False):
         else:
             raise ValueError(_NO_BACKUP)
         boot.check_boot(target, identity)
-        _, verified = boot.install_plan(current, target, handle)
-        boot.check_boot(verified, identity)
+        verified = _apply_marker(handle, current, target, identity, "used" if path else "none")
         return _describe(info, backup_dir, verified, identity)
 
 

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 
 SECTOR = 512
 MAX_BOOT_BYTES = 24 * SECTOR
@@ -39,7 +40,8 @@ def metadata(letter):
         "disk_id=([string]$d.UniqueId).Trim();"
         "logical=$d.LogicalSectorSize; physical=$d.PhysicalSectorSize;"
         "bus=[string]$d.BusType; filesystem=[string]$v.FileSystem;"
-        "label=[string]$v.FileSystemLabel; system=$system"
+        "label=[string]$v.FileSystemLabel; system=$system;"
+        "readonly=($p.IsReadOnly -or $d.IsReadOnly)"
         "}|ConvertTo-Json -Compress"
     )
     result = subprocess.run(
@@ -57,26 +59,93 @@ def metadata(letter):
     return data
 
 
+class VolumeError(OSError):
+    """A captured failure. Never call GetLastError again when reporting it."""
+
+    def __init__(self, stage, api, code=None, *, offset=None, size=None, done=None,
+                 attempted=False):
+        self.stage, self.api, self.code = stage, api, code
+        self.offset, self.size, self.done = offset, size, done
+        self.attempted = attempted
+        self.details = {}
+        if done is not None and size is not None:
+            reason = f"short transfer ({done}/{size} bytes)"
+        elif code:
+            reason = f"WinError {code} (0x{code:08X})"
+        elif code == 0:
+            reason = "Windows did not provide an error code"
+        else:
+            reason = "operation failed"
+        where = "" if offset is None else f" at byte {offset}"
+        super().__init__(f"{stage} / {api}{where}: {reason}")
+        if code is not None:
+            self.winerror = code
+
+
+def checked(stage, name, fn, *args, handle=False, offset=None, size=None, attempted=False):
+    # WinDLL(use_last_error=True) swaps in ctypes' thread-local error slot.
+    # Clear it before the call, then snapshot it before any cleanup/formatting.
+    c.set_last_error(0)
+    result = fn(*args)
+    code = c.get_last_error()
+    failed = result == INVALID_HANDLE if handle else not result
+    if failed:
+        raise VolumeError(stage, name, code, offset=offset, size=size, attempted=attempted)
+    return result
+
+
+INVALID_HANDLE = c.c_void_p(-1).value
+
+
+def cleanup(name, fn, *args, volume=None):
+    # A secondary error on release must not replace the original failure.
+    primary = sys.exc_info()[1]
+    try:
+        checked("cleanup", name, fn, *args)
+    except VolumeError as exc:
+        if primary is not None:
+            if isinstance(primary, VolumeError):
+                primary.details.setdefault("cleanup", name)
+            return
+        if volume is not None:
+            exc.attempted = volume.write_attempted
+            exc.details["verified"] = volume.boot_verified
+        raise
+
+
 class WinVolume:
     def __init__(self, api, handle, buffer):
         self.api = api
         self.handle = handle
         self.buffer = buffer
         self.offset = 0
+        self.boot_verified = False
+        self.write_attempted = False
+        self.last_write = None
 
     def seek(self, offset):
         if offset < 0 or offset % SECTOR or offset >= MAX_BOOT_BYTES:
             raise ValueError("Card IO is limited to the boot regions")
         self.offset = offset
 
-    def transfer(self, fn, count):
+    def transfer(self, fn, count, *, writing=False):
         if count <= 0 or count % SECTOR or self.offset + count > MAX_BOOT_BYTES:
             raise ValueError("Card IO is limited to the boot regions")
-        check(self.api.SetFilePointerEx(self.handle, self.offset, None, 0))
+        stage = "write" if writing else "verify_read" if self.write_attempted else "read"
+        checked(stage, "SetFilePointerEx", self.api.SetFilePointerEx,
+                self.handle, self.offset, None, 0, offset=self.offset, size=count,
+                attempted=self.write_attempted)
         completed = w.DWORD()
-        check(fn(self.handle, self.buffer, count, c.byref(completed), None))
+        if writing:
+            # Even a failed or short WriteFile can have altered the medium.
+            self.write_attempted = True
+            self.last_write = self.offset
+        name = "WriteFile" if writing else "ReadFile"
+        checked(stage, name, fn, self.handle, self.buffer, count, c.byref(completed), None,
+                offset=self.offset, size=count, attempted=self.write_attempted)
         if completed.value != count:
-            raise OSError("Short transfer in the card boot area")
+            raise VolumeError(stage, name, offset=self.offset, size=count,
+                              done=completed.value, attempted=self.write_attempted)
         self.offset += count
         return count
 
@@ -87,16 +156,11 @@ class WinVolume:
         if len(contents) != SECTOR or self.offset // SECTOR not in (0, 11, 12, 23):
             raise ValueError("Only the marker and checksum sectors may be written")
         c.memmove(self.buffer, contents, len(contents))
-        return self.transfer(self.api.WriteFile, len(contents))
+        return self.transfer(self.api.WriteFile, len(contents), writing=True)
 
     def flush(self):
-        check(self.api.FlushFileBuffers(self.handle))
-
-
-def check(result):
-    if not result:
-        raise c.WinError()
-    return result
+        checked("flush", "FlushFileBuffers", self.api.FlushFileBuffers, self.handle,
+                offset=self.last_write, attempted=self.write_attempted)
 
 
 def bind_win32():
@@ -122,9 +186,10 @@ def bind_win32():
     return api
 
 
-def volume_name(api, mount):
+def volume_name(api, mount, stage="identify"):
     guid = c.create_unicode_buffer(1024)
-    check(api.GetVolumeNameForVolumeMountPointW(mount, guid, len(guid)))
+    checked(stage, "GetVolumeNameForVolumeMountPointW",
+            api.GetVolumeNameForVolumeMountPointW, mount, guid, len(guid))
     return guid.value
 
 
@@ -135,39 +200,54 @@ def open_volume(letter, write, backup_path):
     api = bind_win32()
     mount = letter + ":\\"
     before = volume_name(api, mount)
-    lookup = metadata(letter)
+    try:
+        lookup = metadata(letter)
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        raise VolumeError("metadata", "Get-Partition / Get-Disk / Get-Volume",
+                          getattr(exc, "winerror", None)) from exc
     if before != volume_name(api, mount):
         raise ValueError("Drive mapping changed during lookup")
     if backup_path is not None:
         backup_mount = c.create_unicode_buffer(1024)
-        check(api.GetVolumePathNameW(str(backup_path.parent), backup_mount, len(backup_mount)))
-        if before.casefold() == volume_name(api, backup_mount.value).casefold():
+        checked("backup_volume", "GetVolumePathNameW", api.GetVolumePathNameW,
+                str(backup_path.parent), backup_mount, len(backup_mount))
+        if before.casefold() == volume_name(api, backup_mount.value, "backup_volume").casefold():
             raise ValueError("Boot-region backup must be on a different volume")
 
     access = 0x80000000 | (0x40000000 if write else 0)
     mode = 0x20000000 | (0x80000000 if write else 0)
-    device = api.CreateFileW(before.rstrip("\\"), access, 3, None, 3, mode, None)
-    if device == c.c_void_p(-1).value:
-        raise c.WinError()
     try:
-        count = w.DWORD()
-        extents = VolumeExtents()
-        check(api.DeviceIoControl(device, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, 0,
-                                  c.byref(extents), c.sizeof(extents), c.byref(count), None))
-        if (extents.count != 1 or extents.first.disk != lookup["disk"] or
-                extents.first.start != lookup["offset"] or extents.first.length != lookup["partition_bytes"] or
-                extents.first.length < MAX_BOOT_BYTES):
-            raise ValueError("Opened volume differs from the selected card partition")
-        if write:
-            check(api.DeviceIoControl(device, FSCTL_LOCK_VOLUME, None, 0, None, 0, c.byref(count), None))
-        aligned_buffer = check(api.VirtualAlloc(None, MAX_BOOT_BYTES, 0x3000, 0x04))
+        device = checked("open_write" if write else "open_read", "CreateFileW",
+                         api.CreateFileW, before.rstrip("\\"), access, 3, None, 3, mode, None,
+                         handle=True)
+        volume = None
         try:
-            identity = {key: lookup[key] for key in (
-                "partition", "offset", "partition_bytes", "disk_bytes", "serial", "disk_id"
-            )}
-            # Drive letter and current disk number may change after ejecting.
-            yield WinVolume(api, device, aligned_buffer), {"mode": "usb_exfat", **identity}
+            count = w.DWORD()
+            extents = VolumeExtents()
+            checked("extents", "DeviceIoControl / IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS",
+                    api.DeviceIoControl, device, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, 0,
+                    c.byref(extents), c.sizeof(extents), c.byref(count), None)
+            if (extents.count != 1 or extents.first.disk != lookup["disk"] or
+                    extents.first.start != lookup["offset"] or extents.first.length != lookup["partition_bytes"] or
+                    extents.first.length < MAX_BOOT_BYTES):
+                raise ValueError("Opened volume differs from the selected card partition")
+            if write:
+                checked("lock", "DeviceIoControl / FSCTL_LOCK_VOLUME", api.DeviceIoControl,
+                        device, FSCTL_LOCK_VOLUME, None, 0, None, 0, c.byref(count), None)
+            aligned_buffer = checked("allocate", "VirtualAlloc", api.VirtualAlloc,
+                                     None, MAX_BOOT_BYTES, 0x3000, 0x04)
+            try:
+                identity = {key: lookup[key] for key in (
+                    "partition", "offset", "partition_bytes", "disk_bytes", "serial", "disk_id"
+                )}
+                # Drive letter and current disk number may change after ejecting.
+                volume = WinVolume(api, device, aligned_buffer)
+                yield volume, {"mode": "usb_exfat", **identity}
+            finally:
+                cleanup("VirtualFree", api.VirtualFree, aligned_buffer, 0, 0x8000, volume=volume)
         finally:
-            api.VirtualFree(aligned_buffer, 0, 0x8000)
-    finally:
-        api.CloseHandle(device)
+            cleanup("CloseHandle", api.CloseHandle, device, volume=volume)
+    except VolumeError as exc:
+        # Keep media flags out of saved card identity, so existing backups remain usable.
+        exc.details.update({k: lookup.get(k) for k in ("logical", "physical", "readonly")})
+        raise

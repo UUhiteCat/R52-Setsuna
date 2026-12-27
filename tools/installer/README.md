@@ -8,6 +8,14 @@
 
 「存储卡」可独立完成读卡器检查、卡包安装与移除、卡标记设置及清除。提升权限和操作卡片时都无需相机。连接相机、读取版本、查询及更改启动设置都在「机身 BOOT」页完成。
 
+### 排查卡标记操作失败
+
+将安装助手复制到电脑后运行，关闭正在浏览存储卡的文件夹窗口、照片导入和同步程序。即使已取得管理员权限，其他程序打开的文件仍可能阻止助手独占访问存储卡。
+
+出错后先点「检查存储卡」，核对主、备启动区状态。如果提示标记不完整或校验异常，请暂时不要把这张卡装入相机，也不要反复设置标记或格式化。保留电脑上 `%LOCALAPPDATA%\CrazyLantern\R52\CardBackups` 中这张卡的原始启动区备份。
+
+存储卡操作遇到系统错误时，助手会说明失败步骤、系统错误码和本次写入进度。反馈时点「复制诊断信息」，只发送复制的文字即可。复制内容不包含卷标、设备序列号和电脑文件路径，无需发送备份文件或整份操作记录。
+
 在「更多」中选择「关于软件」，可切换简体中文和英文、查看 Python 运行库许可、访问项目仓库和三位开发者的 GitHub 主页。语言偏好仅保存在电脑的 `%LOCALAPPDATA%\CrazyLantern\R52\language.txt`，与机身菜单语言相互独立。相机插件菜单和 Q 速控跟随机身语言显示简体中文、繁体中文或英文。其他语言使用英文，RAW 短片规格保留英文。
 
 助手会把主题开关和音乐暂停状态保存在同一目录的 `theme.txt`。正常重开或以管理员身份重启都会延续主题。自动恢复时仍需确认免费提醒，随后才开始播放音乐。上次已暂停则保持暂停。点击「恢复默认」可关闭主题并记住这一选择。
@@ -41,7 +49,7 @@ python -B -X utf8 tools/installer/build_windows.py --package dist/V7.4.3/R52_V7_
 
 ## 离线检查
 
-在电脑上运行以下命令，无需相机、读卡器、真实存储卡或管理员权限。
+在电脑上运行以下命令，无需相机、读卡器、真实存储卡或管理员权限。每次发布都要保留存储卡的详细报错功能。`--offline-check` 会将内置后端模拟的锁定失败传给弹窗，核对版本、接口、错误码与脱敏复制结果。`--card-diagnostics-check` 另行检查中英文、两套主题和小窗口的显示，使用模拟剪贴板。
 
 ```powershell
 python -B -X utf8 -m unittest discover -s tools/installer -p "test_*.py" -v
@@ -51,6 +59,8 @@ python -B -X utf8 tools/check_offline.py
 $exe = (Resolve-Path -LiteralPath 'dist/Windows-R52/CrazyLantern-R52-V7.4.3-Win64.exe').Path
 $report = Join-Path (Get-Location).Path 'local/installer-preview'
 Start-Process -FilePath $exe -ArgumentList @('--offline-check', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$diagnostics = Join-Path (Get-Location).Path 'local/card-diagnostics-preview'
+Start-Process -FilePath $exe -ArgumentList @('--card-diagnostics-check', ('"' + $diagnostics + '"')) -WindowStyle Hidden -Wait -PassThru
 ```
 
 `verify_windows.ps1` 读取本地编译的 EXE，核对 Windows 文件版本、内置清单和卡包的 SHA-256，并比对实际打包的中英文界面资源、安装与文件管理脚本。

@@ -1,5 +1,4 @@
 """V7.4.3 card file operations. The caller pins a USB exFAT volume before use."""
-import ctypes
 import hashlib
 import io
 import json
@@ -288,15 +287,14 @@ def _flush(root):
     # The installer supplies a pinned volume GUID. Tests use ordinary directories.
     if os.name != "nt" or not str(root).lower().startswith("\\\\?\\volume{"):
         return
-    from windows_volume import bind_win32, check
+    from windows_volume import bind_win32, checked, cleanup
     api = bind_win32()
-    handle = api.CreateFileW(str(root).rstrip("\\"), 0x40000000, 3, None, 3, 0, None)
-    if handle == ctypes.c_void_p(-1).value:
-        raise ctypes.WinError()
+    handle = checked("files_open", "CreateFileW", api.CreateFileW,
+                     str(root).rstrip("\\"), 0x40000000, 3, None, 3, 0, None, handle=True)
     try:
-        check(api.FlushFileBuffers(handle))
+        checked("files_flush", "FlushFileBuffers", api.FlushFileBuffers, handle)
     finally:
-        api.CloseHandle(handle)
+        cleanup("CloseHandle", api.CloseHandle, handle)
 
 
 def _install(root, files, fresh, info, written):
@@ -371,8 +369,15 @@ def apply(root, archive, manifest, plan):
             _remove(root, fresh, info, removed)
         if written or removed:
             _flush(root)
-    except (ValueError, OSError) as exc:
-        raise OSError(f"操作未完成，已写入 {len(written)} 项，已移除 {len(removed)} 项。"
-                      f"请勿装入相机，重新检查后再操作。{exc}") from exc
+    except OSError as exc:
+        # Keep the original OS error, including any captured volume failure.
+        # Ordinary directories do not require the Windows volume module.
+        exc.card_counts = (len(written), len(removed))
+        raise
+    except ValueError as exc:
+        failure = OSError(f"操作未完成，已写入 {len(written)} 项，已移除 {len(removed)} 项。"
+                          f"请勿装入相机，重新检查后再操作。{exc}")
+        failure.card_counts = (len(written), len(removed))
+        raise failure from exc
     return dict(action=fresh["action"], written=written, removed=removed,
                 preserved=fresh["preserve"], bytes=fresh["bytes"])

@@ -16,8 +16,32 @@ using Data = System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyVersion("7.4.3.0")]
 [assembly: AssemblyFileVersion("7.4.3.0")]
 
+// The card backend supplies localized guidance and a separate redacted report.
+internal sealed class CardDiagnosticException : IOException
+{
+    internal readonly string Diagnostic;
+    internal CardDiagnosticException(string message, string diagnostic) : base(message) {
+        Diagnostic = diagnostic;
+    }
+}
+
 internal sealed class Host : IDisposable
 {
+    internal static bool IsCardOperation(Data request) {
+        switch ((string)request["op"]) {
+            case "cards": case "inspect": case "plan": case "apply": case "mark": case "clear": return true;
+            default: return false;
+        }
+    }
+    internal static Data CheckedResult(Data request, Data result) {
+        if ((bool)result["ok"]) return (Data)result["data"];
+        string message = (string)result["error"];
+        object value;
+        if (IsCardOperation(request) && result.TryGetValue("diagnostic", out value) &&
+            !String.IsNullOrWhiteSpace(value as string))
+            throw new CardDiagnosticException(message, (string)value);
+        throw new IOException(message);
+    }
     internal static bool Admin {
         get { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
     }
@@ -86,9 +110,7 @@ internal sealed class Host : IDisposable
             if (child.ExitCode == 124) throw new IOException("相机响应超时，USB 服务结束状态未知。请检查相机和操作记录，勿重复执行。");
             if (child.ExitCode != 0 || reply.Length == 0)
                 throw new IOException("本次操作未确认完成。 " + (err.Length > 450 ? err.Substring(err.Length-450) : err));
-            var result = json.Deserialize<Data>(reply);
-            if (!(bool)result["ok"]) throw new IOException((string)result["error"]);
-            return (Data)result["data"];
+            return CheckedResult(request, json.Deserialize<Data>(reply));
         }
     }
     public void Dispose() {

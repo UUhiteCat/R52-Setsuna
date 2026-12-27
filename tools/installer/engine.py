@@ -131,10 +131,18 @@ def execute(job):
         import resolve_crm
         if len(resolve_crm.DIGEST) != 4:
             raise ValueError("CRM SDK 校验清单不完整。")
-        import bootdisk, boot_flow, boot_native, wpd_factory
+        import bootdisk, boot_flow, boot_native, wpd_factory  # noqa: F401 - offline packaging check
         if not __debug__ or ctypes.sizeof(ctypes.c_void_p) != 8:
             raise ValueError("需要 x64 运行环境。")
         result = verify_contents()
+        # Exercise the packaged error renderer without opening any actual drive.
+        from card_diagnostics import explain
+        from windows_volume import VolumeError
+        result["card_failure"] = explain(
+            {"op": "mark", "card": {"drive": "X", "label": "PRIVATE_LABEL"}},
+            VolumeError("lock", "DeviceIoControl / FSCTL_LOCK_VOLUME", 5),
+            MANIFEST.stem,
+        )
         # A private, newly created test directory in the extracted runtime.
         # This path accepts no drive, destination or payload from the caller.
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
@@ -175,10 +183,23 @@ def execute(job):
     raise ValueError("未知操作。")
 
 
+def reply(request):
+    try:
+        result = {"ok": True, "data": execute(request)}
+    except Exception as exc:
+        if isinstance(request, dict) and request.get("op") in ("cards", "inspect", "mark", "clear", "plan", "apply"):
+            from card_diagnostics import explain
+            report = explain(request, exc, MANIFEST.stem)
+            if report is not None:
+                return report
+        result = {"ok": False, "error": str(exc) or type(exc).__name__}
+    return result
+
+
 def main():
     try:
         request = json.loads(sys.stdin.buffer.read())
-        result = {"ok": True, "data": execute(request)}
+        result = reply(request)
     except Exception as exc:
         result = {"ok": False, "error": str(exc) or type(exc).__name__}
     sys.stdout.buffer.write(json.dumps(result, ensure_ascii=False).encode("utf-8"))

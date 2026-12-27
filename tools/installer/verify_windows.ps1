@@ -85,7 +85,7 @@ try {
         throw 'Embedded card ZIP differs from the release package.'
     }
     foreach ($name in 'tools/installer/card_files.py','tools/installer/engine.py',
-             'tools/installer/card.py','tools/installer/device_version.py','tools/windows_volume.py',
+             'tools/installer/card.py','tools/installer/card_diagnostics.py','tools/installer/device_version.py','tools/windows_volume.py',
              'tools/card_boot.py','tools/resolve_crm.py','tools/camera/usb/r5m2_service_check.py',
              'tools/camera/usb/wpd_probe.py','tools/camera/usb/wpd_factory.py') {
         if ((Get-InstallerStreamDigest $zip.GetEntry($name).Open()) -ne (Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash) {

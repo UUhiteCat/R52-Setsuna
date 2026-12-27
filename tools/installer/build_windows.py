@@ -16,7 +16,7 @@ NAME = "CrazyLantern-R52-V7.4.3-Win64.exe"
 BACKEND = (
     "tools/resolve_crm.py",
     "tools/installer/engine.py", "tools/installer/device_version.py",
-    "tools/installer/card.py", "tools/installer/card_files.py",
+    "tools/installer/card.py", "tools/installer/card_files.py", "tools/installer/card_diagnostics.py",
     "tools/card_boot.py", "tools/windows_volume.py", "tools/camera/bootdisk.py",
     "tools/camera/boot_flow.py", "tools/camera/boot_native.py",
     "tools/camera/usb/r5m2_service_check.py", "tools/camera/usb/wpd_probe.py",

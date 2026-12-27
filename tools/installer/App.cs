@@ -104,8 +104,8 @@ internal sealed partial class Installer
         T("StatusText").ToolTip = message;
         UI<Shape>("StatusDot").Fill = ColorOf(color);
     }
-    void Record(string msg, bool failed = false) {
-        SetStatus(msg, failed ? BadColor : OkColor);
+    void Record(string msg, bool failed = false, string summary = null) {
+        SetStatus(summary ?? msg, failed ? BadColor : OkColor);
         string line = DateTime.Now.ToString("HH:mm:ss") + "    " + msg + Environment.NewLine;
         var history = UI<TextBox>("History");
         history.AppendText(line); history.ScrollToEnd();
@@ -123,6 +123,11 @@ internal sealed partial class Installer
         UI<FrameworkElement>("Pages").IsEnabled = UI<FrameworkElement>("Navigation").IsEnabled = false;
         Show("Progress",true);
         try { await fn(); }
+        catch(CardDiagnosticException ex) {
+            var dialog=CardFailure(ex, Clipboard.SetText);
+            SystemSounds.Exclamation.Play();
+            dialog.ShowDialog();
+        }
         catch(Exception ex) {
             string message=LocalError(ex.Message);
             Record(message,true);
@@ -136,7 +141,18 @@ internal sealed partial class Installer
     async Task<Data> Job(string message, Data job) {
         SetStatus(message,BusyColor);
         T("BusyText").Text=message;
+        PrepareCardRequest(job,Assembly.GetExecutingAssembly().Location);
         return await Task.Run(() => host.Run(job));
+    }
+    void PrepareCardRequest(Data job, string program) {
+        if (!Host.IsCardOperation(job)) return;
+        object selected;
+        var target=job.TryGetValue("card",out selected) ? selected as Data : null;
+        string drive=S(target,"drive").TrimEnd(':','\\','/');
+        job["english"]=english;
+        // String comparison only. Do not query a drive or send the program path.
+        job["running_from_card"]=drive.Length==1 &&
+            String.Equals(Path.GetPathRoot(program),drive+":\\",StringComparison.OrdinalIgnoreCase);
     }
 
     bool Compatible { get { return Yes(identity,"compatible") && S(identity,"version")=="1.3.2" && S(identity,"device")!=""; } }
@@ -312,7 +328,8 @@ internal sealed partial class Installer
     }
 
     // Borderless modal card in the window's style. Callers add content to panel, then the button row.
-    Window BuildDialog(string caption, string title, string subtitle, string tone, string glyph, out StackPanel panel) {
+    Window BuildDialog(string caption, string title, string subtitle, string tone, string glyph, out StackPanel panel,
+                       StackPanel fixedActions=null) {
         var dialog=new Window { Title=caption, Owner=preview ? null : win, WindowStartupLocation=WindowStartupLocation.CenterOwner,
             ResizeMode=ResizeMode.NoResize, ShowInTaskbar=false, SizeToContent=SizeToContent.Height, Width=580,
             MaxHeight=Math.Max(445,SystemParameters.WorkArea.Height-25), WindowStyle=WindowStyle.None,
@@ -326,14 +343,34 @@ internal sealed partial class Installer
             BorderBrush=ColorOf("#E5E7EB"), BorderThickness=new Thickness(1) };
         frame.Children.Add(card);
         panel=new StackPanel { Margin=new Thickness(26,24,26,22) };
-        card.Child=new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+        var scroll=new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
+        bool compact=false;
+        if (fixedActions==null) {
+            card.Child=scroll;
+        } else {
+            // Let long reports scroll without moving the copy and dismiss controls.
+            double available=Math.Min(SystemParameters.WorkArea.Height,preview ? win.Height : win.ActualHeight);
+            dialog.MaxHeight=Math.Max(220,Math.Min(660,available-12));
+            compact=dialog.MaxHeight<500;
+            dialog.Width=Math.Min(compact ? 640 : 602,Math.Max(350,SystemParameters.WorkArea.Width-12));
+            frame.MaxHeight=dialog.MaxHeight-frame.Margin.Top-frame.Margin.Bottom;
+            panel.Margin=compact ? new Thickness(20,12,20,0) : new Thickness(24,20,24,0);
+            card.Background=(Brush)win.FindResource("Surface");
+            card.BorderBrush=(Brush)win.FindResource("Line");
+            var areas=new DockPanel();
+            DockPanel.SetDock(fixedActions,Dock.Bottom);
+            areas.Children.Add(fixedActions);
+            areas.Children.Add(scroll);
+            card.Child=areas;
+        }
         dialog.Content=frame;
         dialog.MouseLeftButtonDown += delegate { try { dialog.DragMove(); } catch (InvalidOperationException) {} };
         var t=Tones[tone];
         var head=new DockPanel();
         var tile=new Border { Width=42, Height=42, CornerRadius=new CornerRadius(11), Background=ColorOf(t[0]),
             Margin=new Thickness(0,0,14,0), VerticalAlignment=VerticalAlignment.Top };
+        if (compact) tile.Width=tile.Height=34;
         tile.Child=new Glyph { Style=(Style)win.FindResource("Icon"), Stroke=ColorOf(t[1]), Data=(Geometry)win.FindResource(glyph) };
         DockPanel.SetDock(tile,Dock.Left);
         head.Children.Add(tile);
@@ -399,6 +436,60 @@ internal sealed partial class Installer
         dialog.ShowDialog();
     }
 
+    Window CardFailure(CardDiagnosticException failure, Action<string> copyText) {
+        Show("Progress",false);
+        string message=failure.Message.Trim();
+        int split=message.IndexOf('\n');
+        string title=(split<0 ? message : message.Substring(0,split)).Trim();
+        string detail=split<0 ? "" : message.Substring(split+1).Trim();
+        if (title.Length==0 || title.Length>90) {
+            title=L("存储卡操作未完成");
+            detail=message;
+        }
+        string label=L("诊断详情");
+        Record(message+Environment.NewLine+label+Environment.NewLine+failure.Diagnostic,true,title);
+        var actions=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right,
+            Margin=new Thickness(18,16,24,20) };
+        StackPanel panel;
+        var dialog=BuildDialog(title,title,null,winter ? "info" : "bad","GWarn",out panel,actions);
+        bool compact=dialog.MaxHeight<500;
+        if (compact) actions.Margin=new Thickness(14,10,20,12);
+        if (!String.IsNullOrEmpty(detail)) {
+            var advice=Paragraph(detail);
+            advice.Margin=new Thickness(0,compact ? 8 : 12,0,0);
+            if (compact) { advice.FontSize=13; advice.LineHeight=19; }
+            panel.Children.Add(advice);
+        }
+        var fields=new StackPanel();
+        fields.Children.Add(new TextBlock { Text=label, Foreground=(Brush)win.FindResource("AccentInk"),
+            FontSize=13, FontWeight=FontWeights.SemiBold, Margin=new Thickness(0,0,0,compact ? 3 : 6) });
+        fields.Children.Add(new TextBlock { Text=failure.Diagnostic, TextWrapping=TextWrapping.Wrap,
+            Foreground=(Brush)win.FindResource("Text1"), FontFamily=new FontFamily("Consolas, Microsoft YaHei UI"),
+            FontSize=compact ? 12.5 : 13, LineHeight=compact ? 17 : 21 });
+        panel.Children.Add(new Border { CornerRadius=new CornerRadius(9), Background=(Brush)win.FindResource("Inset"),
+            Margin=new Thickness(0,compact ? 8 : 14,0,0),
+            Padding=compact ? new Thickness(12,8,12,8) : new Thickness(14,12,14,12), Child=fields });
+        var copy=new Button { Content=L("复制诊断信息"), MinWidth=146, MinHeight=40 };
+        copy.Click+=delegate {
+            try {
+                // Copy only the backend's redacted field. Never copy the message,
+                // the request, the selected card's label or the session history.
+                copyText(failure.Diagnostic);
+                copy.Content=L("已复制诊断信息");
+            } catch (System.Runtime.InteropServices.ExternalException) {
+                copy.Content=L("复制失败，请重试");
+            }
+        };
+        var ok=new Button { Content=L("确定"), MinWidth=92, MinHeight=40, IsDefault=true, IsCancel=true,
+            Margin=new Thickness(10,0,0,0), Style=(Style)win.FindResource("Primary") };
+        ok.Click+=delegate {dialog.DialogResult=true;};
+        actions.Children.Add(copy);
+        actions.Children.Add(ok);
+        if (preview) dialog.Tag=actions;
+        dialog.ContentRendered+=delegate {ok.Focus();};
+        return dialog;
+    }
+
     async Task Marker(bool clear, bool choose) {
         var info = card;
         string backup = S(info,"backup");
@@ -453,6 +544,12 @@ internal sealed partial class Installer
         UI<CheckBox>("Purge").IsChecked=false;
         Record(report);
         try { await Inspect(); }
+        catch (CardDiagnosticException ex) {
+            string done=remove ? L("文件已移除，但未能重新检查存储卡。") : L("文件已写入，但未能重新检查存储卡。");
+            // Only this fixed, localized status can accompany the redacted fields.
+            throw new CardDiagnosticException(done+Environment.NewLine+ex.Message,
+                                              ex.Diagnostic+Environment.NewLine+done);
+        }
         catch (Exception ex) {
             throw new IOException(report + L("重新检查状态时失败，请核对存储卡。\n") + LocalError(ex.Message));
         }
@@ -763,18 +860,142 @@ internal sealed partial class Installer
         PreviewAbout(dir,ready);
     }
 
+    // Check the actual embedded backend report through the dialog's copy action.
+    void CheckBundledCardFailure(Data offline) {
+        try {
+            Host.CheckedResult(new Data{{"op","mark"}}, (Data)offline["card_failure"]);
+            throw new InvalidDataException("Expected simulated volume lock failure");
+        } catch (CardDiagnosticException ex) {
+            string copied=null;
+            var dialog=CardFailure(ex,delegate(string value) { copied=value; });
+            var copy=(Button)((StackPanel)dialog.Tag).Children[0];
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (copied!=ex.Diagnostic || !copied.StartsWith("CrazyLantern "+S(offline,"version")) ||
+                !copied.Contains("FSCTL_LOCK_VOLUME") || !copied.Contains("WinError 5") ||
+                copied.Contains("PRIVATE_LABEL"))
+                throw new InvalidDataException("Invalid copied card diagnostics");
+        }
+    }
+
+    // Local-only diagnostics fixtures. No backend process, card or system clipboard.
+    void PreviewCardDiagnostics(string dir) {
+        Directory.CreateDirectory(dir);
+        B("Acknowledge").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var fallback=new Data{{"ok",false},{"error","test error"},{"diagnostic","fixture"}};
+        foreach (string op in new[]{"version","camera","calibrate","resolve_crm","inspect"}) {
+            var req=new Data{{"op",op}};
+            PrepareCardRequest(req,@"X:\private\assistant.exe");
+            if (op!="inspect" && req.Count!=1) throw new InvalidOperationException("Changed a non-card request");
+            if (op=="inspect") fallback.Remove("diagnostic");
+            try {
+                Host.CheckedResult(req,fallback);
+                throw new InvalidOperationException("Missing legacy exception");
+            } catch (CardDiagnosticException) {throw;}
+            catch (IOException ex) {
+                if (ex.Message!="test error") throw;
+            }
+        }
+        foreach (bool dark in new[]{false,true}) {
+            UI<TextBox>("NameEntry").Text=dark ? "Setsuna" : "";
+            if (winter!=dark) throw new InvalidOperationException("Unexpected diagnostics theme");
+            foreach (bool en in new[]{false,true}) {
+                ChangeLanguage(en,false);
+                string name="card-error"+(dark ? "-winter" : "")+(en ? "-en" : "");
+                string first=en ? "Could not lock the X: card for exclusive access." : "无法独占访问 X: 存储卡。";
+                string message=first+(en ?
+                    "\nClose folder windows, importers or sync apps using the card, then inspect it again.\nThis attempt did not write to the boot regions." :
+                    "\n请关闭正在访问这张卡的文件夹窗口、照片导入或同步程序，再检查存储卡。\n本次尚未写入启动区。");
+                string diagnostic="CrazyLantern V"+Assembly.GetExecutingAssembly().GetName().Version.ToString(3)+" · Windows build 26200\n"+(en ?
+                    "Action  Set card marker\nTarget  X: · Disk 7 · 1024.2 GB · exFAT / USB\nAccess  Administrator\n"+
+                    "Sector  logical 512 B / physical 4096 B · read-only no\nStage  Lock volume for exclusive access\n"+
+                    "API  DeviceIoControl / FSCTL_LOCK_VOLUME\nSystem  WinError 5 (0x00000005) · Access denied\nThis attempt did not write to the boot regions." :
+                    "操作  设置卡标记\n目标  X: · 磁盘 7 · 1024.2 GB · exFAT / USB\n权限  管理员\n"+
+                    "扇区  逻辑 512 B / 物理 4096 B · 只读标志 否\n步骤  独占锁定卷\n"+
+                    "接口  DeviceIoControl / FSCTL_LOCK_VOLUME\n系统  WinError 5 (0x00000005) · 拒绝访问\n本次尚未写入启动区。");
+                var reply=new Data{{"ok",false},{"error",message},{"diagnostic",diagnostic}};
+                CardDiagnosticException failure=null;
+                foreach (string op in new[]{"cards","inspect","plan","apply","mark","clear"}) {
+                    var req=new Data{{"op",op}};
+                    PrepareCardRequest(req,@"X:\private\assistant.exe");
+                    if ((bool)req["english"]!=en || (bool)req["running_from_card"] || req.Count!=3)
+                        throw new InvalidOperationException("Missing language or unexpected drive");
+                    req["card"]=new Data{{"drive","x"},{"label","PRIVATE-LABEL"}};
+                    PrepareCardRequest(req,@"X:\private\assistant.exe");
+                    if (!(bool)req["running_from_card"] || req.Count!=4)
+                        throw new InvalidOperationException("Missed same-drive launch");
+                    PrepareCardRequest(req,@"Y:\private\assistant.exe");
+                    if ((bool)req["running_from_card"]) throw new InvalidOperationException("Unrelated drive");
+                    try {Host.CheckedResult(req,reply); throw new InvalidOperationException("Missing diagnostic");}
+                    catch (CardDiagnosticException ex) {
+                        if (ex.Message!=message || ex.Diagnostic!=diagnostic) throw;
+                        failure=ex;
+                    }
+                }
+                for (int layout=0; layout<3; layout++) {
+                    bool small=layout!=0, overflow=layout==2;
+                    win.Width=small ? 800 : 1100;
+                    win.Height=small ? 410 : 732;
+                    Navigate(0);
+                    UI<TextBox>("History").Clear();
+                    Busy("test",true);
+                    string copied=null;
+                    bool blocked=true;
+                    string expected=overflow ? diagnostic+"\n"+new string('A',480) : diagnostic;
+                    var problem=overflow ? new CardDiagnosticException(message,expected) : failure;
+                    var dialog=CardFailure(problem,delegate(string value) {
+                        if (blocked) throw new System.Runtime.InteropServices.ExternalException();
+                        copied=value;
+                    });
+                    var history=UI<TextBox>("History").Text.Replace("\r\n","\n");
+                    if (UI<FrameworkElement>("Progress").Visibility!=Visibility.Collapsed ||
+                        T("StatusText").Text!=first || (string)T("StatusText").ToolTip!=first ||
+                        !history.Contains(message) || !history.Contains(expected) || history.Contains("PRIVATE-LABEL"))
+                        throw new InvalidOperationException("Card failure status or history mismatch");
+                    var row=(StackPanel)dialog.Tag;
+                    var copy=(Button)row.Children[0];
+                    var close=(Button)row.Children[1];
+                    if ((string)copy.Content!=(en ? "Copy diagnostics" : "复制诊断信息"))
+                        throw new InvalidOperationException("Missing localized copy action");
+                    Overlay(dir,name+(overflow ? "-long" : small ? "-small" : ""),dialog);
+                    var scroll=(ScrollViewer)((DockPanel)row.Parent).Children[1];
+                    if (copy.ActualHeight<39 || close.ActualHeight<39 || row.ActualWidth>win.Width-64 ||
+                        (overflow && scroll.ScrollableHeight<=0) || scroll.ScrollableWidth>0)
+                        throw new InvalidOperationException("Diagnostic actions clipped");
+                    copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (copied!=null || (string)copy.Content!=L("复制失败，请重试"))
+                        throw new InvalidOperationException("Missing clipboard retry");
+                    blocked=false;
+                    copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (copied!=expected || (string)copy.Content!=L("已复制诊断信息"))
+                        throw new InvalidOperationException("Unexpected clipboard data");
+                    Busy(null,false);
+                    if (!small) {
+                        Navigate(2);
+                        T("LogPath").Text=T("LogPath").Text.Replace(host.DataDir,@"%LOCALAPPDATA%\CrazyLantern\R52");
+                        Snapshot(dir,name+"-log");
+                    }
+                }
+            }
+        }
+        File.WriteAllText(Path.Combine(dir,"check.txt"),"Card diagnostics OK. Mock responses and clipboard only.");
+    }
+
     [STAThread]
     public static int Main(string[] args) {
-        bool test = args.Length>=2 && args[0]=="--offline-check";
+        bool diagnostics=args.Length>=2 && args[0]=="--card-diagnostics-check";
+        bool test = diagnostics || (args.Length>=2 && args[0]=="--offline-check");
         Installer ui=null;
         try {
             var app=new Application();
             ui=new Installer(test);
+            if (diagnostics) { ui.PreviewCardDiagnostics(args[1]); return 0; }
             if(test) {
                 ui.Preview(args[1]);
                 var offline=ui.host.Run(new Data{{"op","offline"}});
                 if(S(offline,"version")!="V7.4.3" || S(offline,"files")!="39") throw new InvalidDataException("Package check failed");
+                ui.CheckBundledCardFailure(offline);
                 File.WriteAllText(Path.Combine(args[1],"check.txt"),"WPF + embedded host + 39 files OK\nIndependent card actions and BOOT version gate checked with simulated devices"
+                    +"\nEmbedded card failure and redacted copy action OK"
                     +"\nSimulated install / remove = "+S(offline,"written")+" / "+S(offline,"removed"));
                 return 0;
             }
