@@ -83,11 +83,17 @@ static int shooting(uintptr_t region, unsigned mode)
 
 #include "icon.h"
 
-static void update(const Property *property)
+static void update(const Property *property, uint32_t generation)
 {
     uint64_t now = FN(0xe139d440, uint64_t (*)(void))();
     uint32_t sample = __atomic_load_n(&report_sample, __ATOMIC_ACQUIRE);
-    static uint32_t consumed;
+    static uint32_t consumed, binding;
+    if (binding != generation) {
+        binding = generation;
+        consumed = 0;
+        face.ready_at = 0;
+        hud.level = UNKNOWN;
+    }
     if (object((uintptr_t)property) && property->id == BATTERY_REPORT) {
         hud.level = percentage(property);
         hud.last_report = now;
@@ -107,23 +113,29 @@ static void update(const Property *property)
     uintptr_t gui = READ(0x232ec0, uintptr_t);
     unsigned mode = object(gui) ? READ(gui + 0x960, uint32_t) : 0;
     unsigned live = shooting(region, mode);
-    unsigned status = OFF;
-    if (region || window != face.owner)
-        status = sync_icon(region ? window : 0, live, mode, now);
-    __atomic_store_n(&report_status, live ? status : OFF, __ATOMIC_RELEASE);
+    unsigned status = sync_icon(window, region, live, mode, now);
+    /* Detachment can happen inside the final paint as well. Do not let
+     * a stale result authorize a worker read or diagnostic write. */
+    if (status != OFF && (!face.ready_at || !attached()))
+        status = OFF;
+    __atomic_store_n(&report_status, status, __ATOMIC_RELEASE);
 }
 
 static uint64_t event(void *ctx, uint32_t kind, uint32_t arg, void *data, void *aux)
 {
-    uint64_t result = hud.previous(ctx, kind, arg, data, aux);
-    /* Native setters and redraws can synchronously notify CtrlSrv. Always
-     * chain to Canon, but never enter the widget transaction recursively. */
+    /* The original handler may notify synchronously too. Always forward
+     * nested callbacks, but let only the outer one touch the HUD. The
+     * caller publishes bar_ui.client after registration returns. */
     static unsigned updating;
-    if (kind == PROPERTY_EVENT && !updating) {
-        updating = 1;
-        update(data);
-        updating = 0;
-    }
+    uint32_t generation = __atomic_load_n(&worker_ready, __ATOMIC_ACQUIRE);
+    if (updating || !generation || !READ(0x7b4a40, uintptr_t))
+        return hud.previous(ctx, kind, arg, data, aux);
+
+    updating = 1;
+    uint64_t result = hud.previous(ctx, kind, arg, data, aux);
+    if (kind == PROPERTY_EVENT && generation == __atomic_load_n(&worker_ready, __ATOMIC_ACQUIRE))
+        update(data, generation);
+    updating = 0;
     return result;
 }
 

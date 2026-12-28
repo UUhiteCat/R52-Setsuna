@@ -2,21 +2,21 @@
  * sequence number to CtrlSrv. Never keep a firmware-owned data pointer. */
 enum BatteryStatus {
     OFF, NO_REPORT, LOW_CHARGE, NO_MATCH, SYSTEM_ICON, HIDDEN,
-    CONTROL_FAILED, NO_SPACE, WRITE_FAILED, NATIVE_TEXT, ROW_STYLE, BAD_TEXT
+    CONTROL_FAILED, NO_SPACE, WRITE_FAILED, NATIVE_TEXT, ROW_STYLE
 };
-static uint32_t report_status, report_sample;
+static uint32_t report_status, report_sample, worker_ready;
+extern const volatile uint32_t volume_receipt[];
 
 /* One optional troubleshooting sample after a full idle refresh interval.
  * Only the worker touches the card, and only a four-byte request on the
  * selected drive can be replaced. The response is not another request. */
 static __attribute__((noinline)) void diagnose(unsigned status)
 {
-    extern const volatile uint32_t volume_receipt[];
     extern int photo_card_load(const char *, void *, uint32_t);
     extern int photo_card_save(const char *, const void *, uint32_t);
     static const char codes[][4] = {
         "OFF ", "DATA", "LOW!", "FIND", "ICON", "HIDE",
-        "CTRL", "SIZE", "SWAP", "TEXT", "ROW1", "CHAR"
+        "CTRL", "SIZE", "SWAP", "TEXT", "ROW1"
     };
     static unsigned checked;
     if (checked)
@@ -60,7 +60,28 @@ static __attribute__((noinline)) void cached_report(void)
  * INFO cycles and display changes, even if there was no valid sample. */
 void battery_tick(uint32_t now)
 {
-    static uint32_t last, started;
+    /* The GUI can register before OGSettings binds the card. Publish the
+     * gate independently of report_status, which stays OFF until the GUI
+     * settles. OGSettings counts milliseconds, including across wrap. */
+    static uint32_t first, bound, generation, last, started;
+    unsigned drive = volume_receipt[5];
+    if (volume_receipt[1] != 1 || (drive != 'A' && drive != 'B'))
+        drive = 0;
+    if (bound != drive) {
+        bound = drive;
+        first = now;
+        __atomic_store_n(&worker_ready, 0, __ATOMIC_RELEASE);
+        return;
+    }
+    if (!__atomic_load_n(&worker_ready, __ATOMIC_RELAXED)) {
+        if (!drive || now - first < 5000)
+            return;
+        /* Do not consume the previous binding's GUI state or charge. */
+        __atomic_store_n(&report_status, OFF, __ATOMIC_RELAXED);
+        __atomic_store_n(&report_sample, 0, __ATOMIC_RELAXED);
+        __atomic_store_n(&worker_ready, ++generation, __ATOMIC_RELEASE);
+        return;
+    }
     unsigned status = __atomic_load_n(&report_status, __ATOMIC_ACQUIRE);
     if (!status || (started && now - last < 10000))
         return;

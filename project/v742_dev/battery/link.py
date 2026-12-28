@@ -27,7 +27,12 @@ def patch(main: bytearray, symbols: dict[str, int]):
     # arguments and the original store of the returned client handle.
     pc = 0x7B35DC
     pos = where(pc)[1]
-    if main[pos - 20:pos + 4] != bytes.fromhex("080a82521f2003d58032ff100817bc72e1031faa00013fd6"):
+    # event() also checks bar_ui.client at 0x7b4a40. Verify both the
+    # page-relative load and the publication immediately after the call.
+    if main[pos - 36:pos + 8] != bytes.fromhex(
+        "130000b0 801200f9 682245f9 080100b5 080a8252 1f2003d5"
+        " 8032ff10 0817bc72 e1031faa 00013fd6 602205f9"
+    ):
         raise ValueError("Unexpected V7.4.1 CtrlSrv registration")
     target = symbols["battery_install"]
     if target & 3 or not 0x3C6000 <= target < 0x3C7000:

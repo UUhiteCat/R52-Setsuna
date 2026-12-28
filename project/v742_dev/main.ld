@@ -19,7 +19,7 @@ SECTIONS {
        release-observation page. All three reservations are checked at link. */
     .ui 0x7b3a80 : {
         sound.o(.text* .rodata*) menu.o(.text* .rodata*)
-        battery.o(.text.battery_tick .text.scalar .text.diagnose .text.percentage .text.clock_caption)
+        battery.o(.text.battery_tick .text.scalar .text.diagnose .text.percentage .text.attached)
     }
     ASSERT(. <= 0x7b49d0, "burst state overlap")
     .menu_state 0x3bdc60 (NOLOAD) : { menu.o(.bss*) battery.o(.bss*) }
@@ -27,7 +27,7 @@ SECTIONS {
     /* The three 256-byte V7.2 trampolines end at 0x3dfb00.
        link.py also verifies the complete unused tail before writing. */
     .battery_controls 0x3dfb00 : {
-        battery.o(.text.prepare .text.position .text.literal .text.caption_source .text.parts .rodata.prepare.*)
+        battery.o(.text.prepare .text.position .text.parts .text.resize .text.move .rodata.prepare.*)
     }
     ASSERT(. <= 0x3e0000, "photo shadow page overlap")
     .battery 0x3c6000 : { battery.o(.text* .rodata* .data* .bss*) }

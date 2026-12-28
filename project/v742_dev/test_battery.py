@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from unicorn.arm64_const import UC_ARM64_REG_X0
+from unicorn.arm64_const import UC_ARM64_REG_PC, UC_ARM64_REG_X0, UC_ARM64_REG_X1
 if __package__:
     from .test_sound import Camera
 else:
@@ -13,6 +13,8 @@ else:
 
 
 OUT = Path("dist/dev")
+CLIENT, VOLUME = 0x7B4A40, 0x3DF7E0
+BOOT_MS, SETTLE_US = 5000, 1000000
 WINDOW, REGION, MESSAGE, DATA = 0x640000, 0x650000, 0x660000, 0x670000
 EVENT, REPORT = 0x10400001, 0x8003001D
 COUNT, BATTERY, FIRST = 0x3D, 0x46, 0xF430
@@ -52,29 +54,33 @@ class BatteryTest(unittest.TestCase):
     def setUp(self):
         self.setup_camera(OUT)
 
-    def setup_camera(self, out):
-        c = self.c = Camera(out)
+    def setup_camera(self, out, *, warm=True, drive="A"):
+        c = self.c = Camera(out, drive=drive)
         self.regions, self.clients, self.created = [], [], []
         self.info, self.evf = 1, 0
         self.now = 1
+        self.clock_calls = self.window_calls = 0
+        self.batch_open = self.gui_busy = 0
         self.requests, self.reads, self.image_writes = [], [], []
         self.cache_bytes, self.forced_width = 96, None
         self.fail_blank_readback = False
-        self.measured = set()
+        self.measured = []
         self.bitmaps = {STOCK: (BITMAP, 38), STOCK + 1: (BITMAP + 0x100, 18)}
         self.next_ptr = 0x700000
-        self.fail_create, self.fail_caption, self.redraws = None, False, 0
+        self.fail_create, self.redraws = None, 0
         self.fail_swap = False
-        self.text_getter, self.caption_calls = True, []
+        self.caption_calls = []
         self.c.write(0x232EC0, struct.pack("<Q", 0x6B0000))
         self.c.write(0x6B0960, struct.pack("<I", 1))
-        self.c.write(0x3DF7E4, struct.pack("<I", 1))
+        self.c.write(VOLUME + 4, struct.pack("<I", 1))
         for addr in (0xE0B2F740, 0xE0B2F800, 0xE0B2FAF0, 0xE0B30900):
             self.c.stub(addr, lambda *_: 0)
         self.mount(WINDOW)
         c.stub(0xE05BB730, self.read_cache)
         c.stub(0xE05BAC50, self.request)
-        c.stub(0xE139D440, lambda *_: self.now)
+        c.stub(0xE139D440, self.clock)
+        c.stub(0xE0B94310, lambda *_: self.batch_open)
+        c.stub(0xE064E0A0, lambda *_: self.gui_busy)
         c.stub(0xE05195A0, lambda *_: 0)
         c.stub(0x7B122C, self.create_region)
         c.stub(0x7B1C20, lambda *args: self.clients.append(args) or 73)
@@ -98,11 +104,26 @@ class BatteryTest(unittest.TestCase):
                         0xE0B93F40, 0xE0B940B0):
             c.stub(address, lambda *_, a=address: self.fail(f"Unexpected raw graphics API {a:#x}"))
         c.call(0x7B352C, 0, 0, 0, 0)  # actual temp_gui_complete registration
-        self.assertEqual(c.read(0x7B4A40, 8), struct.pack("<Q", 0x620000))
+        self.assertEqual(c.read(CLIENT, 8), struct.pack("<Q", 0x620000))
         self.assertEqual(self.regions, [(334, 46, 44, 32, i) for i in (0, 1)])
 
+        if warm:
+            # Exercise the unsigned millisecond wrap. The first normal tick is 100 ms.
+            c.call("battery_tick", (1 << 32) - BOOT_MS)
+            c.call("battery_tick", 0)
+            self.begin_layout()
+
+    def clock(self, *_):
+        self.clock_calls += 1
+        return self.now
+
+    def begin_layout(self):
+        # Only start the timer. The test's next event is the first eligible one.
+        self.send()
+        self.now += SETTLE_US
+
     def mount(self, window):
-        self.window, self.widgets = window, {}
+        self.window, self.region, self.widgets = window, REGION, {}
         self.c.write(0x1054D8, struct.pack("<Q", window))
         if window > 3 and not window & 1:
             self.c.write(window, struct.pack("<QQ", 0xE2CC5B50, REGION))
@@ -136,9 +157,10 @@ class BatteryTest(unittest.TestCase):
         return 0x620000
 
     def check_window(self, window):
+        self.window_calls += 1
         self.assertEqual(window, self.window)
         self.assertTrue(window > 3 and not window & 1, "use of a destroyed window")
-        self.assertEqual(self.c.read(window + 8, 8), struct.pack("<Q", REGION),
+        self.assertEqual(self.c.read(window + 8, 8), struct.pack("<Q", self.region),
                          "use of a detached window")
 
     def lookup(self, window, item, *_):
@@ -181,15 +203,12 @@ class BatteryTest(unittest.TestCase):
 
     def get_prop(self, window, key, address, size):
         self.check_window(window)
+        self.assertNotEqual(key, 11, "never read a text property, even from a native clock")
         widget = self.widgets.get(self.arg(4))
         if not widget:
             return 0x19
         if key == 1:
             raw = struct.pack("<I", widget.visible)
-        elif key == 11 and widget.kind == 14 and widget.text:
-            if self.arg(4) == LABEL and not self.text_getter:
-                return 0x19
-            raw = widget.text.encode("utf-8") + b"\x00"
         elif key == IMAGE and widget.kind == 1:
             if widget.image == EMPTY and self.fail_blank_readback:
                 return 0x19
@@ -228,18 +247,18 @@ class BatteryTest(unittest.TestCase):
         widget = self.owned(window, item)
         self.assertEqual((item, widget.kind, widget.visible), (LABEL, 14, False))
         text = self.c.read(address, 5).split(b"\0", 1)[0].decode("ascii")
-        self.assertRegex(text, r"^(?:100|[1-9][0-9]|8888)$")
+        self.assertRegex(text, r"^(?:100|[1-9][0-9])$", "no placeholder or width probe")
         self.caption_calls.append(text)
-        if not self.fail_caption:
-            widget.text = text
-        return 0  # A native setter is allowed to silently keep the previous caption.
+        widget.text = text
+        return 0
 
     def measure(self, window, item, *_):
         widget = self.owned(window, item)
         self.assertEqual(widget.kind, 14)
         if not widget.text:
             return 0
-        self.measured.add(widget.text)
+        self.assertFalse(widget.visible, "measure before making the label visible")
+        self.measured.append(widget.text)
         # Deliberately vary the width even for values of the same length.
         if self.forced_width is not None:
             return self.forced_width
@@ -320,7 +339,9 @@ class BatteryTest(unittest.TestCase):
         self.c.write(base + 128, struct.pack("<7I", *code))
 
     def dispatch(self, event, packet):
+        before = len(self.clients)
         self.assertEqual(self.c.call(self.client, 0, event, 9, packet, 0), 73)
+        self.assertEqual(len(self.clients), before + 1)
         self.assertEqual(self.clients[-1], (0, event, 9, packet))
 
     def send(self, level=None, count=1, size=96, prop=REPORT, event=EVENT):
@@ -332,6 +353,208 @@ class BatteryTest(unittest.TestCase):
         before = self.redraws
         self.dispatch(event, packet)
         return self.redraws - before
+
+    def test_unbound_volume_and_cold_start_only_chain_events(self):
+        self.setup_camera(OUT, warm=False)
+        # An aligned but unmapped event would fault if the hook tried to decode it.
+        self.dispatch(EVENT, 0x10000000)
+        for start, state, drive in ((0, 0, "A"), (20000, 2, "B"), (40000, 1, "C")):
+            self.c.write(VOLUME + 4, struct.pack("<I", state))
+            self.c.write(VOLUME + 20, struct.pack("<I", ord(drive)))
+            for tick in (start, start + 10000):
+                self.c.call("battery_tick", tick)
+                self.send(70)
+        self.c.write(VOLUME + 20, struct.pack("<I", ord("B")))
+        for tick in (60000, 64999):
+            self.c.call("battery_tick", tick)
+            self.send(69)
+            self.dispatch(EVENT, 0x10000000)
+        self.assertEqual((self.clock_calls, self.window_calls), (0, 0))
+        self.assertFalse(self.created or self.requests or self.reads)
+        self.c.call("battery_tick", 65000)
+        self.begin_layout()
+        self.assertEqual(self.clock_calls, 1)
+        self.send()
+        self.assert_stock()  # Neither 70 nor 69 may be replayed.
+        self.assertFalse(self.created or self.requests or self.reads)
+
+    def test_unpublished_client_skips_even_a_fully_warmed_event(self):
+        published = self.c.read(CLIENT, 8)
+        self.c.write(CLIENT, bytes(8))
+        before = self.clock_calls
+        self.dispatch(EVENT, 0x10000000)
+        self.send(40)
+        self.c.tick()
+        self.assertEqual(self.clock_calls, before)
+        self.assertFalse(self.window_calls or self.reads or self.created)
+        self.c.write(CLIENT, published)
+        self.send()
+        self.assert_stock()
+
+    def test_settling_retains_latest_notification_and_defers_worker(self):
+        self.setup_camera(OUT, warm=False)
+        self.c.call("battery_tick", 0)
+        self.c.call("battery_tick", BOOT_MS)
+        self.c.call("battery_tick", BOOT_MS + 1)
+        self.send(78)
+        self.now += SETTLE_US - 1
+        self.send(77)
+        self.c.call("battery_tick", BOOT_MS + 999)
+        self.assertFalse(self.reads or self.window_calls or self.created)
+        self.now += 1
+        self.send()
+        self.assert_display(77)
+        self.c.call("battery_tick", BOOT_MS + 1000)
+        self.assertEqual(self.reads, [REPORT])
+
+    def test_rebinding_discards_old_report_and_restarts_both_timers(self):
+        self.send(52)
+        self.c.tick()
+        self.assert_display(52)
+        self.c.write(VOLUME + 20, struct.pack("<I", ord("B")))
+        before = self.clock_calls
+        for tick in (200, 5199):
+            self.c.call("battery_tick", tick)
+            self.send(51)
+        self.assertEqual(self.clock_calls, before)
+        self.c.call("battery_tick", 5200)
+        self.now += 6000000
+        self.send()
+        self.now += SETTLE_US - 1
+        self.send()
+        self.assertEqual(self.caption_calls, ["52"])
+        self.now += 1
+        self.send()
+        self.assert_stock()
+        self.c.call("battery_tick", 10099)
+        self.assertEqual(self.reads, [REPORT])
+        self.c.call("battery_tick", 10100)
+        self.assertEqual(self.reads, [REPORT, REPORT])
+
+    def test_layout_changes_restart_stability_before_any_lookup(self):
+        for reason in ("window", "region", "inactive", "detached", "menu", "info", "mode", "evf"):
+            with self.subTest(reason=reason):
+                self.setup_camera(OUT, warm=False)
+                self.c.call("battery_tick", 0)
+                self.c.call("battery_tick", BOOT_MS)
+                self.send(38)
+                self.now += SETTLE_US - 1
+                if reason == "window":
+                    self.mount(WINDOW + 0x1000)
+                elif reason == "region":
+                    self.region = REGION + 0x1000
+                    self.c.write(self.region, struct.pack("<QI", 0xE2CF69E8, 1))
+                    self.c.write(WINDOW + 8, struct.pack("<Q", self.region))
+                elif reason == "inactive":
+                    self.c.write(REGION + 8, bytes(4))
+                    self.send()
+                    self.c.write(REGION + 8, struct.pack("<I", 1))
+                elif reason == "detached":
+                    self.c.write(0x1054D8, struct.pack("<Q", 17))
+                    self.send()
+                    self.c.write(0x1054D8, struct.pack("<Q", WINDOW))
+                elif reason == "menu":
+                    self.c.write(0x26A530, struct.pack("<Q", WINDOW + 0x1000))
+                    self.send()
+                    self.c.write(0x26A530, bytes(8))
+                elif reason == "info":
+                    self.info = 0
+                    self.send()
+                    self.info = 1
+                elif reason == "mode":
+                    self.set_camera_mode(2)
+                    self.battery.x = 218
+                else:
+                    self.evf = 1
+                self.send()
+                self.now += SETTLE_US - 1
+                self.send()
+                self.c.call("battery_tick", 7000)
+                self.assertFalse(self.reads or self.window_calls or self.created)
+                self.now += 1
+                self.send()
+                self.assert_display(38, MOVIE if reason == "mode" else PHOTO)
+
+    def test_busy_gui_defers_lookup_until_next_idle_event(self):
+        for flag in ("batch_open", "gui_busy"):
+            with self.subTest(flag=flag):
+                self.setup_camera(OUT)
+                setattr(self, flag, 1)
+                self.send(54)
+                self.c.tick()
+                self.assertFalse(self.window_calls or self.reads or self.created)
+                setattr(self, flag, 0)
+                self.send()
+                self.assert_display(54)
+
+    def test_busy_menu_defers_cleanup_until_idle(self):
+        self.send(53)
+        self.assert_display(53)
+        before = self.window_calls
+        self.c.write(0x26A530, struct.pack("<Q", WINDOW + 0x1000))
+        self.gui_busy = 1
+        self.send()
+        self.c.tick()
+        self.assertEqual(self.window_calls, before)
+        self.assertFalse(self.reads)
+        self.gui_busy = 0
+        self.send()
+        self.assert_stock()
+
+    def test_detach_in_last_paint_does_not_arm_the_worker(self):
+        def detach(window, *_):
+            self.repaint(window)
+            self.c.write(WINDOW + 8, struct.pack("<Q", 17))
+
+        self.c.stub(0xE0B85E60, detach)
+        self.assertEqual(self.send(44), 1)
+        self.c.tick()
+        self.assertFalse(self.reads)
+        self.c.write(WINDOW + 8, struct.pack("<Q", REGION))
+        self.c.stub(0xE0B85E60, self.repaint)
+        self.assertEqual(self.send(43), 0)
+        self.now += SETTLE_US
+        self.send()
+        self.assert_display(43)
+
+    def test_detach_inside_native_call_stops_transaction_before_paint(self):
+        for address in (0xE0B85CF0, 0xE0B857D0, 0xE0B85B30, 0xE0B896E0, 0xE064D8D0,
+                        0xE0B858D0, 0xE0B85A80, 0xE064DE10, 0xE0B856A0, 0xE07706B0):
+            with self.subTest(address=hex(address)):
+                self.setup_camera(OUT)
+                original = self.c.hooks[address]
+
+                def detach(*args):
+                    result = original(*args)
+                    # On lookup, detach as the actual battery wrapper is returned.
+                    if address != 0xE0B85CF0 or args[1] == BATTERY:
+                        self.c.write(WINDOW + 8, struct.pack("<Q", 17))
+                    return result
+
+                self.c.stub(address, detach)
+                self.assertEqual(self.send(46), 0)
+                self.assertEqual(self.c.read(WINDOW + 8, 8), struct.pack("<Q", 17))
+                self.c.tick()
+                self.assertFalse(self.reads, "do not publish a detached layout to the worker")
+
+    def test_nested_notification_from_original_client_only_chains(self):
+        def notify(context, event, arg, packet):
+            self.clients.append((context, event, arg, packet))
+            if event == 0x800:
+                # Tail-call the hook with a property notification and the same LR.
+                self.c.u.reg_write(UC_ARM64_REG_X1, EVENT)
+                self.c.u.reg_write(UC_ARM64_REG_PC, self.client)
+                return context
+            return 73
+
+        self.c.stub(0x7B1C20, notify)
+        before = self.clock_calls
+        self.assertEqual(self.c.call(self.client, 0, 0x800, 9, 0x10000000, 0), 73)
+        self.assertEqual(self.clients[-2:], [(0, 0x800, 9, 0x10000000), (0, EVENT, 9, 0x10000000)])
+        self.assertEqual(self.clock_calls, before)
+        self.assertFalse(self.window_calls or self.created)
+        self.send(49)
+        self.assert_display(49)
 
     def test_visibility_and_report_validation(self):
         self.assertEqual(self.send(98, event=0x800), 0)
@@ -392,8 +615,7 @@ class BatteryTest(unittest.TestCase):
     def test_diagnostic_identifies_fallback_on_selected_card(self):
         for code in (b"DATA", b"LOW!", b"FIND", b"ICON", b"HIDE", b"CTRL", b"SIZE", b"SWAP", b"TEXT"):
             with self.subTest(code=code):
-                self.setup_camera(OUT)
-                self.c.write(0x3DF7E0 + 20, struct.pack("<I", ord("B")))
+                self.setup_camera(OUT, drive="B")
                 self.c.files.update({"A:/CFG/BATT.DBG": b"R52?", "B:/CFG/BATT.DBG": b"R52?"})
                 if code == b"FIND":
                     self.widgets.pop(BATTERY)
@@ -458,6 +680,7 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.requests, [])
         self.info = 1
         self.c.write(0x26A530, bytes(8))
+        self.begin_layout()
         self.send()
         self.c.tick()
         self.assertEqual(self.reads, [REPORT, REPORT])
@@ -488,6 +711,8 @@ class BatteryTest(unittest.TestCase):
                 self.setup_camera(OUT)
                 self.set_camera_mode(mode)
                 self.battery.x, self.battery.y = x, y
+                if mode == 2:
+                    self.begin_layout()
                 self.send(83)
                 self.assert_display(83, center)
                 before = self.redraws
@@ -534,7 +759,7 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_display(61)
         for elapsed in range(10, 121, 10):
-            self.now = elapsed * 1000000 + 1
+            self.now += 10000000
             self.c.call("battery_tick", elapsed * 1000 + 100)
             self.send()
             if elapsed < 120:
@@ -652,13 +877,14 @@ class BatteryTest(unittest.TestCase):
                 self.c.call("battery_tick", 10100)
                 self.assertEqual(self.c.files[path], b"ROW1" if missing is None else b"TEXT")
 
-    def test_movie_uses_visible_native_clock_when_shot_count_is_hidden(self):
+    def test_movie_uses_defaults_without_reading_clock_text(self):
         self.set_camera_mode(2)
         self.widgets[COUNT].visible = False
         self.battery.x = 218
         clock = self.widget(0x31, 14, 96, 16, text="06:00:00", style=COUNTER_STYLE.copy())
+        self.begin_layout()
         self.send(53)
-        self.assert_display(53, MOVIE, style=COUNTER_STYLE)
+        self.assert_display(53, MOVIE)
         self.assertEqual(clock.text, "06:00:00")
         clock.text = "REC"
         self.send(52)
@@ -677,6 +903,7 @@ class BatteryTest(unittest.TestCase):
                             style=COUNTER_STYLE.copy())
                 if case == "ambiguous":
                     self.widget(0x32, 14, 102, 16, text="00:10:20", style=COUNTER_STYLE.copy())
+                self.begin_layout()
                 self.send(66)
                 self.assert_display(66, MOVIE)
 
@@ -737,98 +964,52 @@ class BatteryTest(unittest.TestCase):
                 self.setup_camera(OUT)
                 self.set_camera_mode(mode)
                 self.battery.x = x
+                if mode == 2:
+                    self.begin_layout()
                 for value in (49, 100, 49):
                     self.send(value)
                     self.assert_display(value, center)
                 self.assertEqual(self.caption_calls, ["49", "100", "49"])
+                self.assertEqual(self.measured, self.caption_calls)
 
-    def test_nonzero_placeholder_width_is_not_a_successful_write(self):
-        path = "A:/CFG/BATT.DBG"
-        self.c.files[path] = b"R52?"
-
-        def keep_default(window, item, *_):
-            self.owned(window, item).text = "仮"
-            return 0
-
-        self.c.stub(0xE064D8D0, keep_default)
-        self.send(49)
-        self.assert_stock()
-        self.assertFalse(self.image_writes)
-        self.c.call("battery_tick", 100)
-        self.send()
-        self.c.call("battery_tick", 10100)
-        self.assertEqual(self.c.files[path], b"CHAR")
-        self.c.stub(0xE064D8D0, self.set_caption)
-        self.now += 2000000
-        self.send(49)
-        self.assert_display(49)
-
-    def test_caption_revalidated_on_show_and_later_events(self):
-        def reset_on_show(window, item, on, arg):
-            self.show(window, item, on, arg)
-            if item == LABEL and on:
-                self.widgets[item].text = "仮"
-
-        self.c.stub(0xE064DE10, reset_on_show)
-        self.send(49)
-        self.assert_stock()
-        self.c.stub(0xE064DE10, self.show)
-        self.now += 2000000
-        self.send(49)
-        self.assert_display(49)
-        self.widgets[LABEL].text = "仮"
-        self.send()
-        self.assert_display(49)
-
-    def test_no_getter_checks_width_with_an_invisible_caption(self):
-        self.text_getter = False
-        self.send(49)
-        self.assertEqual(self.caption_calls, ["49", "8888", "49"])
-        self.assert_display(49)
-        self.send(100)
-        self.assert_display(100)
-        self.fail_caption = True
-        self.send(48)
-        self.assert_stock()
+    def test_unchanged_caption_never_probes_or_rewrites(self):
+        self.forced_width = 24
+        for expected in (49, 100):
+            for level in (expected, expected, None):
+                self.send(level)
+                self.assert_display(expected)
+        self.assertEqual(self.caption_calls, ["49", "100"])
+        self.assertEqual(self.measured, self.caption_calls)
 
     def test_previous_narrow_label_does_not_clip_the_next_measurement(self):
         def capped_measure(window, item, *args):
             return min(self.measure(window, item, *args), self.widgets[item].w)
 
         self.c.stub(0xE07706B0, capped_measure)
-        self.text_getter = False
         for value, width in ((11, 12), (49, 20), (100, 26)):
             self.send(value)
             self.assert_display(value)
             self.assertEqual(self.widgets[LABEL].w, width)
+        self.forced_width = 48
+        self.send(98)
+        self.assert_stock()  # A clipped width must still exceed the permitted 42.
 
-    def test_no_getter_rejects_a_fixed_placeholder_width(self):
-        self.text_getter = False
-        self.forced_width = 24
-        self.send(49)
-        self.assert_stock()
-        self.assertFalse(self.image_writes)
-
-    def test_caption_readback_rejects_short_and_trailing_bytes(self):
-        for invalid in ("4", "49%", "490", "50", "假"):
-            with self.subTest(invalid=invalid):
+    def test_bad_first_measurement_never_blanks_native_icon(self):
+        for width in (0, 43):
+            with self.subTest(width=width):
                 self.setup_camera(OUT)
-
-                def unexpected(window, item, *_):
-                    self.owned(window, item).text = invalid
-                    return 0
-
-                self.c.stub(0xE064D8D0, unexpected)
+                self.forced_width = width
                 self.send(49)
+                self.send()
                 self.assert_stock()
                 self.assertFalse(self.image_writes)
-
-    def test_caption_error_does_not_leave_stale_charge(self):
-        self.send(100)
-        self.assert_display(100)
-        self.fail_caption = True
-        self.send(99)
-        self.assert_stock()
+                self.assertEqual(self.caption_calls, ["49"])
+                self.assertEqual(self.measured, self.caption_calls)
+                self.forced_width = None
+                self.now += 2000000
+                self.send()
+                self.assert_display(49)
+                self.assertEqual(self.caption_calls, ["49", "49"])
 
     def test_missing_or_ambiguous_battery_keeps_stock_icons(self):
         self.widget(0xF0, 1, 358, 16, image=STOCK)
@@ -836,10 +1017,12 @@ class BatteryTest(unittest.TestCase):
         self.assert_stock()
         self.mount(WINDOW + 0x1000)
         self.battery.x = 180
+        self.begin_layout()
         self.send(73)
         self.assert_stock()
         self.mount(WINDOW + 0x2000)
         self.bitmaps.pop(STOCK)
+        self.begin_layout()
         self.send(72)
         self.assert_stock()
         self.assertFalse(self.image_writes)
@@ -893,6 +1076,7 @@ class BatteryTest(unittest.TestCase):
         for i, reason in enumerate(("menu", "info", "low battery")):
             with self.subTest(reason=reason):
                 self.mount(WINDOW + i * 0x1000)
+                self.begin_layout()
                 self.send(67)
                 self.assert_display(67)
                 if reason == "menu":
@@ -908,6 +1092,7 @@ class BatteryTest(unittest.TestCase):
                 self.assert_stock(STOCK + 1)
                 self.c.write(0x26A530, bytes(8))
                 self.info = 1
+                self.begin_layout()
                 self.send(66)
                 self.send(65)
                 self.assert_stock(STOCK + 1)
@@ -930,6 +1115,7 @@ class BatteryTest(unittest.TestCase):
         self.send()
         self.assert_stock()
         self.c.write(TEMPORARY, struct.pack("<I", 1))
+        self.begin_layout()
         self.send()
         self.assert_display(76)
         self.battery.visible = False
@@ -953,12 +1139,14 @@ class BatteryTest(unittest.TestCase):
             self.send()
             self.assert_stock()
             self.c.write(menu, bytes(8))
+            self.begin_layout()
             self.send()
             self.assert_display(81)
         self.c.write(REGION + 8, bytes(4))
         self.send()
         self.assert_stock()
         self.c.write(REGION + 8, struct.pack("<I", 1))
+        self.begin_layout()
         self.send()
         self.assert_display(81)
 
@@ -981,6 +1169,7 @@ class BatteryTest(unittest.TestCase):
             self.assertEqual(self.send(), 0)
         self.c.write(0x26A530, bytes(8))
         self.c.write(0x1054D8, struct.pack("<Q", WINDOW))
+        self.begin_layout()
         self.send()
         self.assert_display(64)
         self.assertEqual(len(self.created), 3)
@@ -992,6 +1181,7 @@ class BatteryTest(unittest.TestCase):
         self.assertEqual(self.send(36), 0)
         self.assert_display(37)
         self.c.write(WINDOW + 8, struct.pack("<Q", REGION))
+        self.begin_layout()
         self.send()
         self.assert_display(36)
 
@@ -1000,10 +1190,12 @@ class BatteryTest(unittest.TestCase):
         self.assert_display(82)
         self.evf = 1
         self.battery.x = 45
+        self.begin_layout()
         self.send()
         self.assert_stock()
         self.evf = 0
         self.battery.x = 358
+        self.begin_layout()
         self.send()
         self.assert_display(82)
 
@@ -1015,6 +1207,7 @@ class BatteryTest(unittest.TestCase):
             self.mount(17)
             self.assertEqual(self.send(), 0)
             self.mount(window)
+            self.begin_layout()
             self.send()
             self.assert_display(80)
             self.send(10)
@@ -1027,6 +1220,7 @@ class BatteryTest(unittest.TestCase):
         self.assert_display(53)
         self.mount(WINDOW + 0x1000)
         self.battery.x = 200
+        self.begin_layout()
         self.send(51)
         self.assert_stock()
 
@@ -1045,6 +1239,7 @@ class BatteryTest(unittest.TestCase):
         self.set_camera_mode(2)
         self.info = 0
         self.battery.x = 218
+        self.begin_layout()
         self.send(62)
         self.assert_display(62, MOVIE)
         self.battery.visible = False
@@ -1110,6 +1305,7 @@ class BatteryTest(unittest.TestCase):
 
     def test_movie_rejects_matching_bitmaps_outside_the_battery_slots(self):
         self.set_camera_mode(2)
+        self.begin_layout()
         # x=314 is the old movie guess, inside the IS indicators on the camera.
         for x, y in ((540, 16), (314, 16), (358, 16), (218, 42), (314, 140), (218, 240)):
             with self.subTest(x=x, y=y):
@@ -1128,6 +1324,7 @@ class BatteryTest(unittest.TestCase):
                 with self.subTest(mode=mode, x=x, y=y):
                     self.mount(WINDOW if self.window != WINDOW else WINDOW + 0x1000)
                     self.battery.x, self.battery.y = x, y
+                    self.begin_layout()
                     self.send(72)
                     if x1 <= x <= x2 and y1 <= y <= y2:
                         self.assert_display(72, center)
@@ -1137,6 +1334,7 @@ class BatteryTest(unittest.TestCase):
     def test_movie_preserves_low_charge_and_replacement_warning(self):
         self.set_camera_mode(2)
         self.battery.x, self.battery.y = 218, 66
+        self.begin_layout()
         self.send(41)
         self.assert_display(41, BANNER)
         self.send(10)
@@ -1174,6 +1372,7 @@ class BatteryTest(unittest.TestCase):
         self.set_camera_mode(2)
         self.battery.x = 218
         self.info = 0
+        self.begin_layout()
         self.send(73)
         self.c.stub(0xE0B2F800, lambda *_: 1)
         self.c.tick()
@@ -1189,6 +1388,7 @@ class BatteryTest(unittest.TestCase):
         self.send(24)
         self.assert_stock()
         self.info = 1
+        self.begin_layout()
         self.send()
         self.assert_display(24)
 
