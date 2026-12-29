@@ -26,19 +26,23 @@
 
 ## DGO 黑电平矫正
 
-在「更多」选择「DGO 黑电平矫正」。可保存中英文手机清单。64 张原始 CR3 一次导入，按画幅、光圈、ISO、曝光时间和遮光区读数自动分组。[拍摄与计算](../../docs/4-DGO黑电平矫正.md)在电脑上进行。安装助手内含 NumPy 和 rawpy，无需单独安装。39 个卡包文件含 CFG/DGO_CFG 的五份默认文件，开关初始为关闭。标定时请勿重新安装卡包。
+在「更多」选择「DGO 黑电平矫正」。可保存中英文手机清单。64 张原始 CR3 一次导入，按画幅、光圈、ISO、曝光时间和遮光区读数自动分组。[拍摄与计算](../../docs/4-DGO黑电平矫正.md)在电脑上进行。安装助手内含 NumPy 和 rawpy，无需单独安装。40 个卡包文件含 CFG/DGO_CFG 的五份默认文件，开关初始为关闭。标定时请勿重新安装卡包。
+
+## RAW 短片码率
+
+在「短片记录尺寸」中选择主文件 RAW 或 SRAW，再选画质。S1、S2、S3 的目标码率约为 Light 的 2/3、1/2、1/3，具体值会随录制规格变化。回放详情页可查看当前片段的档位和码率。安装助手首次写入时在启动卡创建 `CFG/RAWRATE.CFG`，默认使用 Light 的原始倍率。升级和普通移除都保留选择，勾选清理配置后移除有效的倍率记录。
 
 ## 电子快门声
 
-完整卡包带有七份 WAV。安装时优先保留已有的声音和选择记录，按文件名顺序补至最多八个 WAV。普通移除保留选择记录，清除配置时同时移除有效的 R52SND 记录。用户自定义或改动过的 WAV 保留。详见[操作与格式](../../docs/0-功能介绍.md#自定义电子快门音)。
+使用全电子快门时，慢速快门也会在按下时播放一次自定义声音。完整卡包带有七份 WAV。安装时优先保留已有的声音和选择记录，按文件名顺序补至最多八个 WAV。普通移除保留选择记录，清除配置时同时移除有效的 R52SND 记录。用户自定义或改动过的 WAV 保留。详见[操作与格式](../../docs/0-功能介绍.md#自定义电子快门音)。
 
 ## 打包
 
-在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.4.3 的完整卡包放在电脑上。下列测试和打包均使用 `dist/V7.4.3/R52_V7_4_3_FW132.zip`。
+在发布仓库根目录使用完整安装的 Windows x64 Python 3.12 运行。需要 Windows 自带的 .NET Framework 4.x 编译器与 WPF 程序集。先将 V7.4.4 的完整卡包放在电脑上。下列测试和打包均使用 `dist/V7.4.4/R52_V7_4_4_FW132.zip`。
 
 ```powershell
 python -m pip install -r tools/dgo/requirements.txt
-python -B -X utf8 tools/installer/build_windows.py --package dist/V7.4.3/R52_V7_4_3_FW132.zip --out dist/Windows-R52
+python -B -X utf8 tools/installer/build_windows.py --package dist/V7.4.4/R52_V7_4_4_FW132.zip --out dist/Windows-R52
 ```
 
 打包器核对卡包摘要、内容和目录清单，打入已发布的完整卡包、BootDisk 与卡标记工具、Python 运行环境。运行时解压到独立临时目录，退出时清理。界面使用的音频和图像由编译器直接嵌入助手，不会写入存储卡。
@@ -56,7 +60,7 @@ python -B -X utf8 -m unittest discover -s tools/installer -p "test_*.py" -v
 python -B tools/installer/check_layout.py
 & ./tools/installer/verify_windows.ps1
 python -B -X utf8 tools/check_offline.py
-$exe = (Resolve-Path -LiteralPath 'dist/Windows-R52/CrazyLantern-R52-V7.4.3-Win64.exe').Path
+$exe = (Resolve-Path -LiteralPath 'dist/Windows-R52/CrazyLantern-R52-V7.4.4-Win64.exe').Path
 $report = Join-Path (Get-Location).Path 'local/installer-preview'
 Start-Process -FilePath $exe -ArgumentList @('--offline-check', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 $diagnostics = Join-Path (Get-Location).Path 'local/card-diagnostics-preview'
@@ -65,7 +69,7 @@ Start-Process -FilePath $exe -ArgumentList @('--card-diagnostics-check', ('"' + 
 
 `verify_windows.ps1` 读取本地编译的 EXE，核对 Windows 文件版本、内置清单和卡包的 SHA-256，并比对实际打包的中英文界面资源、安装与文件管理脚本。
 
-安装助手的离线自检会渲染免费提醒、存储卡、机身 BOOT、操作记录、使用说明和关于软件等界面，加载内置工具和 39 个卡包文件，并在临时目录验证安装与移除。测试覆盖未连接相机及固件不匹配时独立管理卡片，以及相机操作仍须验证版本和身份。预览中的设备和版本均为模拟数据。
+安装助手的离线自检会渲染免费提醒、存储卡、机身 BOOT、操作记录、使用说明和关于软件等界面，加载内置工具和 40 个卡包文件，并在临时目录验证安装与移除。测试覆盖未连接相机及固件不匹配时独立管理卡片，以及相机操作仍须验证版本和身份。预览中的设备和版本均为模拟数据。
 
 程序图标 `lantern.ico` 由 `Main.xaml` 中的冰晶图形 `Crystal` 生成。修改图形后运行 `python -B tools/installer/make_icon.py` 重新生成，再打包。
 

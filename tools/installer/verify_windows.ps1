@@ -7,14 +7,14 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
-$manifest = Join-Path $root 'release\V7.4.3.json'
+$manifest = Join-Path $root 'release\V7.4.4.json'
 $release = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($release.version -cne 'V7.4.3' -or $release.runtime -cne 'V7.4.3-Slim' -or
-    $release.firmware -cne '1.3.2' -or $release.package -cne 'R52_V7_4_3_FW132.zip') {
+if ($release.version -cne 'V7.4.4' -or $release.runtime -cne 'V7.4.4-Slim' -or
+    $release.firmware -cne '1.3.2' -or $release.package -cne 'R52_V7_4_4_FW132.zip') {
     throw 'Release identity mismatch.'
 }
-if (-not $Installer) { $Installer = Join-Path $root 'dist\Windows-R52\CrazyLantern-R52-V7.4.3-Win64.exe' }
-if (-not $Package) { $Package = Join-Path $root ('dist\V7.4.3\' + $release.package) }
+if (-not $Installer) { $Installer = Join-Path $root 'dist\Windows-R52\CrazyLantern-R52-V7.4.4-Win64.exe' }
+if (-not $Package) { $Package = Join-Path $root ('dist\V7.4.4\' + $release.package) }
 $exe = (Resolve-Path -LiteralPath $Installer).Path
 $binary = [IO.File]::ReadAllBytes($exe)
 $pe = [BitConverter]::ToInt32($binary, 0x3C)

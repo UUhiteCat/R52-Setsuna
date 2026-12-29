@@ -14,8 +14,8 @@ else:
     import card_files as cf
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "release/V7.4.3.json"
-ARCHIVE = ROOT / "dist/V7.4.3/R52_V7_4_3_FW132.zip"
+MANIFEST = ROOT / "release/V7.4.4.json"
+ARCHIVE = ROOT / "dist/V7.4.4/R52_V7_4_4_FW132.zip"
 
 
 class CardFiles(unittest.TestCase):
@@ -47,11 +47,11 @@ class CardFiles(unittest.TestCase):
         return self.commit(self.preview())
 
     def test_fresh_reinstall_and_selective_remove(self):
-        self.assertEqual(cf.verify_package(ARCHIVE, MANIFEST)["files"], 39)
+        self.assertEqual(cf.verify_package(ARCHIVE, MANIFEST)["files"], 40)
         with patch.object(cf, "_flush") as flushed:
             result = self.install()
             flushed.assert_called_once_with(self.card)
-        self.assertEqual(len(result["written"]), 39)
+        self.assertEqual(len(result["written"]), 40)
         self.assertEqual(result["written"][-2:], list(cf.BOOT))
         self.assertTrue((self.card / "CFG/SOUND").is_dir())
         user_files = {"DCIM/100EOS/shot.CR3": b"photos", "CFG/SOUND/SHUTTER.WAV": b"wav",
@@ -96,6 +96,39 @@ class CardFiles(unittest.TestCase):
             else:
                 self.assertEqual(p.read_bytes(), data)
 
+    def test_upgrade_preserves_raw_rate_until_explicit_purge(self):
+        self.install()
+        rate = self.card / "CFG/RAWRATE.CFG"
+        self.assertEqual(rate.read_bytes(), bytes(4))
+        # A previous release already has the other 39 files.
+        rate.unlink()
+        upgrade = self.preview()
+        self.assertEqual(upgrade["create"], ["CFG/RAWRATE.CFG"])
+        self.assertEqual(set(upgrade["replace"]), set(cf.BOOT))
+        self.commit(upgrade)
+        self.assertEqual(rate.read_bytes(), bytes(4))
+        for choice in (1, 2, 3):
+            selected = struct.pack("<I", choice)
+            rate.write_bytes(selected)
+            plan = self.preview()
+            self.assertIn("CFG/RAWRATE.CFG", plan["preserve"])
+            self.commit(plan)
+            self.assertEqual(rate.read_bytes(), selected)
+            self.commit(self.preview("remove"))
+            self.assertEqual(rate.read_bytes(), selected)
+            self.install()
+            self.assertEqual(rate.read_bytes(), selected)
+        self.commit(self.preview("remove", True))
+        self.assertFalse(rate.exists())
+
+    def test_purge_keeps_unrecognized_rate_file(self):
+        self.install()
+        rate = self.card / "CFG/RAWRATE.CFG"
+        for other in (b"unrelated", struct.pack("<I", 4)):
+            rate.write_bytes(other)
+            self.commit(self.preview("remove", True))
+            self.assertEqual(rate.read_bytes(), other)
+
     def test_upgrade_keeps_custom_wavs_reachable_and_preserves_preferences(self):
         import zlib
         directory = self.card / "CFG/SOUND"
@@ -131,7 +164,10 @@ class CardFiles(unittest.TestCase):
         for item in list(cfg.iterdir()):
             item.rename(self.card/item.name)
         cfg.rmdir()
+        # Pre-CFG cards never stored a rate choice at the root.
+        (self.card/'RAWRATE.CFG').write_bytes(b'unrelated')
         planned=self.preview()
+        self.assertIn("CFG/RAWRATE.CFG",planned["create"])
         self.assertGreater(len(planned['migrate']),25)
         self.assertNotIn("CFG/DGO_CFG/DGOBLK.CFG",planned["create"])
         (self.card/'PHOTO_LUT/DGOBLK.CFG').write_bytes(b'new calibration')
@@ -142,7 +178,9 @@ class CardFiles(unittest.TestCase):
         self.assertEqual((cfg/'SOUND/Custom.wav').read_bytes(),b'my sound')
         self.assertEqual((cfg/'PHOTO_LUT/Cache/Preset.BIN').stat().st_size,5)
         self.assertEqual((cfg/'PHOTO_LUT/Library/Personal.cube').read_bytes(),b'user')
-        self.assertEqual({p.name for p in self.card.iterdir()},{*cf.BOOT,"CFG"})
+        self.assertEqual((cfg/'RAWRATE.CFG').read_bytes(), bytes(4))
+        self.assertEqual((self.card/'RAWRATE.CFG').read_bytes(), b'unrelated')
+        self.assertEqual({p.name for p in self.card.iterdir()},{*cf.BOOT,"CFG","RAWRATE.CFG"})
         self.assertEqual(self.preview()['migrate'],[])
 
     def test_missing_parent_folders_and_unidentified_boot(self):
@@ -197,7 +235,7 @@ class CardFiles(unittest.TestCase):
         manifest = json.loads(MANIFEST.read_bytes())
         for runtime in ('V7.3.1-CFG1', 'V7.3.1-CFG2', 'V7.3.1-FINE-Icons-C3-Slim',
                         'V7.4.0-Dev', 'V7.4.0-Slim', 'V7.4.1-Dev', 'V7.4.1-Slim',
-                        'V7.4.2-Dev', 'V7.4.2-Slim', 'V7.4.3-Dev'):
+                        'V7.4.2-Dev', 'V7.4.2-Slim', 'V7.4.3-Dev', 'V7.4.3-Slim', 'V7.4.4-Dev'):
             manifest['runtime'] = runtime
             stale.write_text(json.dumps(manifest))
             with self.subTest(runtime=runtime), self.assertRaises(ValueError):
@@ -207,7 +245,7 @@ class CardFiles(unittest.TestCase):
     def test_unexpected_package_name_is_rejected(self):
         bad = self.tmp / "manifest.json"
         manifest = json.loads(MANIFEST.read_bytes())
-        for key, value in (("version", "V7.4.2"), ("package", "R52_V7_4_2_FW132.zip"),
+        for key, value in (("version", "V7.4.3"), ("package", "R52_V7_4_3_FW132.zip"),
                            ("package", "other.zip"), ("firmware", "1.3.1")):
             bad.write_text(json.dumps({**manifest, key: value}), encoding="utf8")
             with self.subTest(field=key, value=value), self.assertRaises(ValueError):

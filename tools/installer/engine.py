@@ -20,8 +20,8 @@ sys.path[:0] = [str(HERE), str(TOOLS), str(CAMERA), str(CAMERA / "usb")]
 import card
 import card_files
 
-PKG = ROOT / "release/R52_V7_4_3_FW132.zip"
-MANIFEST = ROOT / "release/V7.4.3.json"
+PKG = ROOT / "release/R52_V7_4_4_FW132.zip"
+MANIFEST = ROOT / "release/V7.4.4.json"
 DATA = Path(os.environ["LOCALAPPDATA"]) / "CrazyLantern/R52"
 BACKUPS = DATA / "CardBackups"
 

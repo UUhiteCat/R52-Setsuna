@@ -13,8 +13,8 @@ using Data = System.Collections.Generic.Dictionary<string,object>;
 
 [assembly: AssemblyTitle("CrazyLantern 安装助手")]
 [assembly: AssemblyProduct("R52 CrazyLantern")]
-[assembly: AssemblyVersion("7.4.3.0")]
-[assembly: AssemblyFileVersion("7.4.3.0")]
+[assembly: AssemblyVersion("7.4.4.0")]
+[assembly: AssemblyFileVersion("7.4.4.0")]
 
 // The card backend supplies localized guidance and a separate redacted report.
 internal sealed class CardDiagnosticException : IOException

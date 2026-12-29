@@ -61,6 +61,21 @@ class AssistantTextTests(unittest.TestCase):
         choices = self.layout.find(".//*[@Name='LanguageChoice']")
         self.assertEqual([x.get("Content") for x in choices], ["简体中文", "English"])
 
+    def test_raw_rate_and_split_shutter_in_both_languages(self):
+        features = self.layout.find(".//*[@Name='Features']")
+        labels = [node.get("Text") for node in features.iter() if node.get("Text")]
+        rate = labels[labels.index("RAW 短片码率") + 1]
+        for text in (rate, self.en[rate]):
+            for phrase in ("RAW", "SRAW", "S1", "S2", "S3", "Light", "2/3", "1/2", "1/3"):
+                self.assertIn(phrase, text)
+        self.assertIn("回放", rate)
+        self.assertIn("playback", self.en[rate])
+        sound = labels[labels.index("自定义电子快门音") + 1]
+        self.assertIn("慢速快门", sound)
+        self.assertIn("slow shutter", self.en[sound])
+        for name in ("README.md", "使用说明.txt"):
+            self.assertIn("CFG/RAWRATE.CFG", (HERE / name).read_text("utf8"))
+
     def test_dgo_raw_processing(self):
         features = self.layout.find(".//*[@Name='Features']")
         labels = [node.get("Text") for node in features.iter() if node.get("Text")]
@@ -76,10 +91,10 @@ class AssistantTextTests(unittest.TestCase):
             self.assertIn(description, (HERE / name).read_text("utf8"))
 
     def test_release_identity(self):
-        manifest = json.loads((ROOT / "release/V7.4.3.json").read_bytes())
+        manifest = json.loads((ROOT / "release/V7.4.4.json").read_bytes())
         version = manifest["version"]
         self.assertEqual(manifest["runtime"], version + "-Slim")
-        self.assertEqual(version, "V7.4.3")
+        self.assertEqual(version, "V7.4.4")
         identity = ET.parse(HERE / "app.manifest").find(".//{*}assemblyIdentity")
         self.assertEqual(identity.get("version"), version[1:] + ".0")
         for key in ("AssemblyVersion", "AssemblyFileVersion"):
@@ -87,7 +102,7 @@ class AssistantTextTests(unittest.TestCase):
         for name in ("App.cs", "Main.xaml", "English.json", "使用说明.txt"):
             text = (HERE / name).read_text("utf8")
             self.assertIn(version, text)
-            self.assertNotRegex(text, r"V7[.]3[.]\d|V7[.]4[.][012]\b")
+            self.assertNotRegex(text, r"V7[.]3[.]\d|V7[.]4[.][0123]\b")
 
     def test_camera_software_reminder(self):
         page = self.layout.find(".//*[@Name='Cam']")

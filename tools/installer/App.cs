@@ -31,12 +31,12 @@ internal sealed partial class Installer
     readonly string[] pages = {"Card", "Cam", "Log", "Help", "About", "Features", "Calibration", "Crm"};
     readonly string[] titles = {"存储卡", "机身 BOOT", "操作记录", "使用说明", "关于软件", "功能简介", "DGO 黑电平矫正", "达芬奇 CRM 修复"};
     readonly string[] hints = {
-        "使用读卡器管理启动卡和 V7.4.3 插件文件，无需连接相机。",
+        "使用读卡器管理启动卡和 V7.4.4 插件文件，无需连接相机。",
         "通过 USB 读取机身版本，查询或更改启动设置。",
         "查看本次操作和保存在电脑上的记录。",
         "按顺序完成安装或移除，避免启动卡与机身状态不匹配。",
         "切换界面语言，查看运行库许可和开发者信息。",
-        "了解 CrazyLantern V7.4.3 为 EOS R5 Mark II 添加的拍摄与监看功能。",
+        "了解 CrazyLantern V7.4.4 为 EOS R5 Mark II 添加的拍摄与监看功能。",
         "使用本机暗场在电脑上制作校正文件。卡包已有默认值，个性化校正可按需进行。",
         "扩大 DaVinci Resolve 的 Canon RAW 解码缓冲区，改善 8K Open Gate 素材的 Full 解码。"
     };
@@ -535,7 +535,7 @@ internal sealed partial class Installer
             F("将新增 {0} 个文件，替换 {1} 个文件。已有启动 BIN 将直接覆盖，不备份或回读。已有配置和个人文件会保留。",Values(plan,"create").Length,Values(plan,"replace").Length));
         string detail=ListBlock(plan,L("替换"),"replace")+ListBlock(plan,L("移除"),"remove")+ListBlock(plan,L("新增"),"create")+
             ListBlock(plan,L("新建目录"),"mkdir")+ListBlock(plan,L("迁移到 CFG"),"migrate")+ListBlock(plan,L("保留"),"preserve");
-        if (!Confirm(remove?L("移除卡包文件"):L("写入 V7.4.3 完整卡包"),Label(info),summary,detail.TrimEnd(),
+        if (!Confirm(remove?L("移除卡包文件"):L("写入 V7.4.4 完整卡包"),Label(info),summary,detail.TrimEnd(),
             remove?L("确认移除"):L("确认写入"),remove,remove?L("机身 BOOT 已关闭，或仍有另一张可用启动卡。"):null)) return;
         card=null;
         var result=await Job(remove?L("正在移除文件，请勿断开读卡器…"):L("正在写入卡包，请勿断开读卡器…"),
@@ -784,9 +784,9 @@ internal sealed partial class Installer
         T("TargetNote").Text="卷标识 3F2A9C01B7E4   ·   exFAT   ·   128.0 GB";
         SetStatus("界面示例  ·  未连接真实存储卡",BusyColor);
         Snapshot(dir,"card");
-        Overlay(dir,"confirm-write",BuildConfirm("写入 V7.4.3 完整卡包",Label(mock),
-            "将新增 39 个文件，替换 0 个文件。已有启动 BIN 将直接覆盖，不备份或回读。已有配置和个人文件会保留。",
-            "新增  39\nAUTOEXEC.BIN\nS1_AUTOEXEC.BIN\nCFG/R52SW0.CFG\nCFG/R52SW1.CFG\nCFG/DGO_CFG/DGO28.TBL\nCFG/PHOTO_LUT/PHOTO_LUT.CAT\nCFG/PHOTO_LUT/Library/Cool.cube\n…\n\n新建目录  6\nCFG/\nCFG/DGO_CFG/\nCFG/PHOTO_LUT/\nCFG/PHOTO_LUT/Library/\nCFG/PHOTO_LUT/Cache/\nCFG/SOUND/",
+        Overlay(dir,"confirm-write",BuildConfirm("写入 V7.4.4 完整卡包",Label(mock),
+            "将新增 40 个文件，替换 0 个文件。已有启动 BIN 将直接覆盖，不备份或回读。已有配置和个人文件会保留。",
+            "新增  40\nAUTOEXEC.BIN\nS1_AUTOEXEC.BIN\nCFG/R52SW0.CFG\nCFG/R52SW1.CFG\nCFG/RAWRATE.CFG\nCFG/DGO_CFG/DGO28.TBL\nCFG/PHOTO_LUT/PHOTO_LUT.CAT\nCFG/PHOTO_LUT/Library/Cool.cube\n…\n\n新建目录  6\nCFG/\nCFG/DGO_CFG/\nCFG/PHOTO_LUT/\nCFG/PHOTO_LUT/Library/\nCFG/PHOTO_LUT/Cache/\nCFG/SOUND/",
             "确认写入",false));
         Busy("正在写入卡包，请勿断开读卡器…",true);
         Snapshot(dir,"card-busy");
@@ -798,7 +798,7 @@ internal sealed partial class Installer
         ready["state"]="marked"; ready["detail"]="主、备启动区均已标记"; ready["bins"]=2;
         ready["backup"]=Path.Combine(host.DataDir,"CardBackups","3F2A9C01B7E4-preview.json");
         card=ready;Update();
-        Record("X:  已写入 39 个文件。启动标记已设置，可安全弹出。");
+        Record("X:  已写入 40 个文件。启动标记已设置，可安全弹出。");
         Snapshot(dir,"card-ready");
         Overlay(dir,"confirm-clear",BuildConfirm("清除存储卡启动标记",Label(ready),
             "将核对此卡的原始启动区备份并恢复标记字段。\n" + S(ready,"backup"),
@@ -992,9 +992,9 @@ internal sealed partial class Installer
             if(test) {
                 ui.Preview(args[1]);
                 var offline=ui.host.Run(new Data{{"op","offline"}});
-                if(S(offline,"version")!="V7.4.3" || S(offline,"files")!="39") throw new InvalidDataException("Package check failed");
+                if(S(offline,"version")!="V7.4.4" || S(offline,"files")!="40") throw new InvalidDataException("Package check failed");
                 ui.CheckBundledCardFailure(offline);
-                File.WriteAllText(Path.Combine(args[1],"check.txt"),"WPF + embedded host + 39 files OK\nIndependent card actions and BOOT version gate checked with simulated devices"
+                File.WriteAllText(Path.Combine(args[1],"check.txt"),"WPF + embedded host + 40 files OK\nIndependent card actions and BOOT version gate checked with simulated devices"
                     +"\nEmbedded card failure and redacted copy action OK"
                     +"\nSimulated install / remove = "+S(offline,"written")+" / "+S(offline,"removed"));
                 return 0;
