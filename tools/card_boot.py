@@ -231,6 +231,7 @@ def main():
     parser.add_argument("action", choices=("inspect", "mark", "restore"))
     location = parser.add_mutually_exclusive_group(required=True)
     location.add_argument("--drive", help="Windows exFAT card drive letter, e.g. H")
+    location.add_argument("--device", help="macOS exFAT card device, e.g. /dev/disk4s1")
     location.add_argument("--image", type=Path, help="Local regular file containing a volume image")
     parser.add_argument("--run", action="store_true", help="Enable the requested live operation")
     parser.add_argument("--volume-id", help="Exact identity SHA256 printed by inspect --run")
@@ -246,6 +247,11 @@ def main():
             return
         if args.action != "inspect" and not args.volume_id:
             parser.error("Run inspect --run first and supply its --volume-id")
+    if args.device:
+        if not re.fullmatch(r"/dev/(r?disk\d+(s\d+)?)", args.device):
+            parser.error("Expected a BSD disk device like /dev/disk4s1")
+        if args.action != "inspect" and not args.volume_id:
+            parser.error("Run inspect --run first and supply its --volume-id")
     if args.action != "inspect" and args.backup is None:
         parser.error("Specify a host --backup file")
     if args.backup:
@@ -257,6 +263,9 @@ def main():
         write = args.run and args.action != "inspect"
         if args.image:
             medium = open_image(args.image, write)
+        elif args.device:
+            from macos_volume import open_volume
+            medium = open_volume(args.device, write, args.backup)
         else:
             from windows_volume import open_volume
             medium = open_volume(args.drive, write, args.backup)
@@ -267,8 +276,8 @@ def main():
             geometry = regions(handle.read(SIZE), identity)
             identity["geometry"] = geometry
             volume_id = digest(json.dumps(identity, sort_keys=True).encode("utf-8"))
-            if args.drive and write and args.volume_id != volume_id:
-                raise ValueError("Windows target identity changed since inspect")
+            if (args.drive or args.device) and write and args.volume_id != volume_id:
+                raise ValueError("Card target identity changed since inspect")
             report = operation(args, handle, identity)
         print(json.dumps({"action": args.action, "volume_id": volume_id, **report}))
     except (ValueError, TypeError, KeyError, OSError, binascii.Error) as exc:
